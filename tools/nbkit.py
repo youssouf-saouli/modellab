@@ -8,13 +8,13 @@ AUTHOR = "Youssouf SAOULI"
 REPO = "yous-ai/modellab"
 
 FR = {
-    "01": "Régression linéaire simple et multiple : prédire le profit d'une startup à partir de ses dépenses.",
+    "01": "Régression linéaire simple et multiple : la consommation d'électricité de la France selon la température et le type de jour (2016-2026).",
     "02": "Régression logistique : prédire la survie d'un passager du Titanic (classification binaire).",
     "03": "Comparaison de 5 modèles de classification (KNN, arbre, forêt aléatoire, SVM, régression logistique) sur le Dry Bean Dataset.",
-    "04": "Évaluation et optimisation de modèles : validation croisée K-fold, GridSearchCV, métriques pour classes déséquilibrées, choix du seuil.",
+    "04": "Évaluation et optimisation de modèles : validation croisée K-fold, GridSearchCV, choix du seuil et contrôle d'équité, sur les salaires en France (Insee, 2023).",
     "05": "Réseau de neurones multicouche (MLP) avec Keras pour reconnaître les chiffres manuscrits (MNIST).",
     "06": "Vision par ordinateur : réseau de neurones convolutif (CNN) avec Keras sur CIFAR-10.",
-    "07": "Séries temporelles : stationnarité (test ADF), décomposition, ACF/PACF et prévision SARIMA du trafic aérien.",
+    "07": "Séries temporelles : stationnarité (test ADF), décomposition, ACF/PACF et prévision SARIMA du trafic aérien français (2002-2026), avec trois façons de traiter le COVID.",
     "08": "Analyse exploratoire (EDA) avec pandas : nettoyage, feature engineering, agrégations et graphiques sur Superstore.",
     "09": "Algèbre linéaire avec NumPy : matrices, systèmes linéaires et équation normale de la régression linéaire.",
     "10": "Prix immobiliers (Ames) : diagnostic OLS, valeurs extrêmes, VIF, feature engineering et régression régularisée (Ridge, Lasso, ElasticNet).",
@@ -29,6 +29,7 @@ FR = {
     "19": "Transformers : mécanisme d'attention, modèles pré-entraînés, fine-tuning d'un petit BERT et reconnaissance d'entités nommées.",
     "20": "RAG et prompting : découpage, recherche lexicale et sémantique, métriques de recherche, réponses générées et sorties JSON validées.",
     "21": "Détection et segmentation d'objets : IoU, NMS codés à la main, seuil de confiance et modèles pré-entraînés évalués sur des piétons.",
+    "23": "Prix des logements en France : ventes réelles de 2024 et 2025 (DVF), encodage d'une ville sans fuite, contraintes de bon sens et limites du modèle.",
     "22": "Entraîner un réseau de neurones : perceptron, convolution à la main, L2, dropout, batch norm, taux d'apprentissage et transfert d'apprentissage.",
 }
 
@@ -93,6 +94,9 @@ def demo_yes_no(score, real, pred):
 def demo_classes(real, pred, labels):
     from sklearn.metrics import confusion_matrix
     return {"kind": "classes", "n": len(real), "labels": [str(l) for l in labels], "table": confusion_matrix(real, pred, labels=labels).tolist()}
-def demo_values(real, pred, unit=""):
-    return {"kind": "values", "n": len(real), "unit": unit, "points": [[round(float(a), 1), round(float(b), 1)] for a, b in zip(real, pred)]}
+def demo_values(real, pred, unit="", base=None):
+    """At most 800 points to draw; the error figures use every test row. base = the simple answer."""
+    import numpy as np
+    real, pred = np.asarray(real, float), np.asarray(pred, float); keep = np.sort(np.random.default_rng(0).permutation(len(real))[:800]); half = lambda p: [round(100 * float(np.quantile(np.abs(np.asarray(p, float) - real) / real, x)), 2) for x in (.5, .8)]
+    return {"kind": "values", "n": len(real), "unit": unit, "points": [[round(float(real[i]), 1), round(float(pred[i]), 1)] for i in keep], "off": half(pred), "ratio": [round(float(np.quantile(real / pred, x)), 4) for x in (.1, .9)], **({"base_off": half(base)} if base is not None else {})}
 '''

@@ -1,4 +1,6 @@
 """Description of every model: inputs, outputs, texts (EN/FR) used by the API and the web app."""
+from pathlib import Path
+
 
 
 def num(name, default, step=None, min=None, max=None):
@@ -9,6 +11,26 @@ def cat(name, options, default=None):
     return {"name": name, "type": "select", "options": options, "default": default or options[0]}
 
 
+def town(name, default):
+    """A French town: its INSEE code, or its name as written in data/home_towns_france.csv."""
+    return {"name": name, "type": "town", "default": default}
+
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+_ALL = [r.split(",") for r in (DATA / "electricity_france_daily.csv").read_text().splitlines()[1:]]
+# Coldest and hottest day of each month since 2016, with 2 degrees of margin
+TEMPERATURES = {m: [round(min(v) - 2), round(max(v) + 2)] for m in "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split() for v in [[float(r[3]) for r in _ALL if r[1] == m]]}
+_ROWS = [r.split(",") for r in (DATA / "jobs_france_pairs.csv").read_text().splitlines()[1:]]
+def _seen(by, x):
+    """For each job family (or sector), what was seen at least 30 times in a million records, most common first."""
+    rows = sorted((r for r in _ROWS if r[0] == by and r[2] == x), key=lambda r: (r[1], -int(r[4])))
+    return {"code": "pairs", "by": by, "x": x, "allowed": {k: [r[3] for r in rows if r[1] == k] for k in dict.fromkeys(r[1] for r in rows)}}
+
+
+PAIRS = [_seen("job", "sector"), _seen("job", "contract"), _seen("sector", "contract")]
+SECTORS = sorted({x for v in PAIRS[0]["allowed"].values() for x in v})
+REGIONS = ["11", "24", "27", "28", "32", "44", "52", "53", "75", "76", "84", "93", "94", "01", "02", "03", "04"]
+
 _BEAN = {"Area": 44652.0, "Perimeter": 794.941, "MajorAxisLength": 296.8834, "MinorAxisLength": 192.4317,
          "AspectRation": 1.5511, "Eccentricity": 0.7644, "ConvexArea": 45178.0, "EquivDiameter": 238.438,
          "Extent": 0.7599, "Solidity": 0.9883, "roundness": 0.8832, "Compactness": 0.8013,
@@ -17,59 +39,66 @@ _BEAN = {"Area": 44652.0, "Perimeter": 794.941, "MajorAxisLength": 296.8834, "Mi
 CIFAR = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
 
 MODELS = {
-    "startups_linreg": {
-        "file": "startups_linreg.joblib", "notebook": "01_linear_regression.ipynb", "task": "regression",
-        "icon": "📈", "algo": "Linear Regression", "target": "Profit", "unit": "$",
-        "title": {"en": "Startup profit", "fr": "Profit d'une startup"},
-        "desc": {"en": "Predict a startup's yearly profit from its spending and state (multiple linear regression).",
-                 "fr": "Prédire le profit annuel d'une startup à partir de ses dépenses et de son état (régression linéaire multiple)."},
-        "sample": "data/samples/startups_sample.csv",
-        "features": [num("R&D Spend", 73721.6, 1000, 0), num("Administration", 121344.6, 1000, 0),
-                     num("Marketing Spend", 211025.1, 1000, 0), cat("State", ["California", "Florida", "New York"])],
+    "home_prices": {
+        "file": "home_prices.joblib", "notebook": "23_home_prices_france.ipynb", "task": "regression",
+        "algo": "Gradient boosting with common-sense constraints", "target": "price", "unit": "€",
+        "title": {"en": "Home prices in France", "fr": "Prix des logements en France"},
+        "desc": {"en": "What did such a home sell for in France in 2025? Real sales from the tax office.",
+                 "fr": "À combien un tel logement s'est-il vendu en France en 2025 ? Vraies ventes de la DGFiP."},
+        "sample": "samples/home_prices.csv",
+        "features": [town("town", "44109"), cat("kind", ["flat", "house"]), num("living_area", 65, 1, 9, 400), num("rooms", 3, 1, 1, 12),
+                     {**num("land_area", 0, 10, 0, 20000), "only_if": {"kind": "house"}}],
+        "derive": [{"name": "town_price", "town": "town", "by": "kind"}, {"name": "is_house", "from": "kind", "equals": "house"}],
+        "rules": [{"code": "per", "a": "living_area", "b": "rooms", "min": 7, "max": 100}],
+    },
+    "electricity": {
+        "file": "electricity.joblib", "notebook": "01_linear_regression.ipynb", "task": "regression",
+        "algo": "Linear regression", "target": "gwh", "unit": "GWh",
+        "title": {"en": "Electricity used in France in one day", "fr": "Électricité consommée en France en un jour"},
+        "desc": {"en": "Consumption of one day from the temperature, the month and the kind of day.",
+                 "fr": "Consommation d'une journée selon la température, le mois et le type de jour."},
+        "sample": "samples/electricity.csv",
+        "features": [num("temperature", 5, 0.5, -15, 40), cat("month", list(TEMPERATURES)), cat("day", ["working day", "saturday", "sunday or holiday"])],
+        "derive": [{"name": "cold", "from": "temperature", "below": 15}, {"name": "hot", "from": "temperature", "above": 20}],
+        "rules": [{"code": "range_by", "by": "month", "x": "temperature", "ranges": TEMPERATURES}],
     },
     "titanic_logreg": {
         "file": "titanic_logreg.joblib", "notebook": "02_logistic_regression.ipynb", "task": "classification",
-        "icon": "🚢", "algo": "Logistic Regression", "target": "Survived",
+        "algo": "Logistic Regression", "target": "Survived",
         "labels": {"0": "Did not survive", "1": "Survived"},
         "title": {"en": "Titanic survival", "fr": "Survie sur le Titanic"},
         "desc": {"en": "Would this passenger have survived? Binary classification with logistic regression.",
                  "fr": "Ce passager aurait-il survécu ? Classification binaire par régression logistique."},
-        "sample": "data/samples/titanic_sample.csv",
+        "sample": "samples/titanic_logreg.csv", "optional": ["Age", "Embarked"],
+        "rules": [{"code": "range_by", "by": "Pclass", "x": "Fare", "ranges": {"1": [0, 513], "2": [0, 74], "3": [0, 70]}}],
         "features": [cat("Pclass", [1, 2, 3], 3), cat("Sex", ["male", "female"]), num("Age", 29, 1, 0, 100),
                      num("SibSp", 0, 1, 0, 10), num("Parch", 0, 1, 0, 10), num("Fare", 14.45, 0.5, 0),
                      cat("Embarked", ["S", "C", "Q"])],
     },
     "drybean_classifier": {
         "file": "drybean_classifier.joblib", "notebook": "03_classification_models.ipynb", "task": "classification",
-        "icon": "🫘", "algo": "Best of 5 classifiers (cross-validated)", "target": "Class",
+        "algo": "Best of 5 classifiers (cross-validated)", "target": "Class",
         "title": {"en": "Dry bean variety", "fr": "Variété de haricot sec"},
         "desc": {"en": "Identify 1 of 7 bean varieties from 16 shape measurements (multiclass).",
                  "fr": "Identifier 1 des 7 variétés de haricot à partir de 16 mesures de forme (multiclasse)."},
-        "sample": "data/samples/dry_bean_sample.csv",
+        "sample": "samples/drybean_classifier.csv", "rules": [{"code": "not_less", "a": "MajorAxisLength", "b": "MinorAxisLength"}],
         "features": [num(k, v, None, 0) for k, v in _BEAN.items()],
     },
-    "adult_income_gb": {
-        "file": "adult_income_gb.joblib", "notebook": "04_model_evaluation.ipynb", "task": "classification",
-        "icon": "💼", "algo": "Gradient Boosting + GridSearchCV + tuned threshold", "target": "income",
-        "labels": {"0": "<=50K", "1": ">50K"}, "derived": ["capital_net"],
-        "title": {"en": "Income > $50K", "fr": "Revenu > 50 K$"},
-        "desc": {"en": "Census data: does this person earn more than $50K a year? Tuned and evaluated with K-fold CV.",
-                 "fr": "Données de recensement : cette personne gagne-t-elle plus de 50 K$ par an ? Modèle optimisé et validé par K-fold."},
-        "sample": "data/samples/adult_sample.csv",
-        "features": [num("age", 38, 1, 17, 90),
-                     cat("workclass", ["Private", "Self-emp-not-inc", "Self-emp-inc", "Federal-gov", "Local-gov", "State-gov", "Without-pay", "Never-worked"]),
-                     num("education_num", 10, 1, 1, 16),
-                     cat("marital_status", ["Married-civ-spouse", "Never-married", "Divorced", "Separated", "Widowed", "Married-spouse-absent", "Married-AF-spouse"]),
-                     cat("occupation", ["Prof-specialty", "Exec-managerial", "Craft-repair", "Adm-clerical", "Sales", "Other-service", "Machine-op-inspct", "Transport-moving", "Handlers-cleaners", "Farming-fishing", "Tech-support", "Protective-serv", "Priv-house-serv", "Armed-Forces"]),
-                     cat("relationship", ["Husband", "Not-in-family", "Own-child", "Unmarried", "Wife", "Other-relative"]),
-                     cat("race", ["White", "Black", "Asian-Pac-Islander", "Amer-Indian-Eskimo", "Other"]),
-                     cat("sex", ["Male", "Female"]), num("capital_gain", 0, 100, 0), num("capital_loss", 0, 100, 0),
-                     num("hours_per_week", 40, 1, 1, 99),
-                     cat("native_country", ["United-States", "Mexico", "Philippines", "Germany", "Canada", "India", "England", "Cuba", "Jamaica", "Puerto-Rico", "El-Salvador", "South"])],
+    "job_pay": {
+        "file": "job_pay.joblib", "notebook": "04_model_evaluation.ipynb", "task": "classification",
+        "algo": "Gradient boosting + GridSearchCV", "target": "above_2500",
+        "labels": {"0": "€2,500 or less", "1": "more than €2,500"},
+        "title": {"en": "Jobs above €2,500 net a month", "fr": "Emplois à plus de 2 500 € net par mois"},
+        "desc": {"en": "Does this kind of job pay more than €2,500 net a month? French pay data of 2023.",
+                 "fr": "Ce type d'emploi paie-t-il plus de 2 500 € net par mois ? Données de paie françaises de 2023."},
+        "sample": "samples/job_pay.csv",
+        "features": [cat("job", list(PAIRS[0]["allowed"]), "38"), cat("sector", SECTORS, "MN"), cat("region", REGIONS, "11"),
+                     cat("size", ["1-9", "10-19", "20-49", "50-99", "100-249", "250+"], "50-99"), cat("contract", ["permanent", "fixed-term", "civil servant"])],
+        "rules": PAIRS,
     },
     "mnist_mlp": {
         "file": "mnist_mlp.keras", "notebook": "05_neural_networks_mlp.ipynb", "task": "image",
-        "icon": "✍️", "algo": "Multilayer Perceptron (Keras)", "input_size": 28, "channels": 1,
+        "algo": "Multilayer Perceptron (Keras)", "input_size": 28, "channels": 1,
         "classes": [str(i) for i in range(10)], "draw": True,
         "title": {"en": "Handwritten digit", "fr": "Chiffre manuscrit"},
         "desc": {"en": "Draw a digit (0-9) or upload a photo: a neural network (MLP) trained on MNIST recognises it.",
@@ -78,36 +107,24 @@ MODELS = {
     },
     "cifar10_cnn": {
         "file": "cifar10_cnn.keras", "notebook": "06_computer_vision_cnn.ipynb", "task": "image",
-        "icon": "🖼️", "algo": "Convolutional Neural Network (Keras)", "input_size": 32, "channels": 3,
+        "algo": "Convolutional Neural Network (Keras)", "input_size": 32, "channels": 3,
         "classes": CIFAR,
         "title": {"en": "Object recognition (CNN)", "fr": "Reconnaissance d'objets (CNN)"},
         "desc": {"en": "Upload a photo of an airplane, car, bird, cat, deer, dog, frog, horse, ship or truck.",
                  "fr": "Importez une photo d'avion, voiture, oiseau, chat, cerf, chien, grenouille, cheval, bateau ou camion."},
         "features": [],
     },
-    "airpassengers_sarima": {
-        "file": "airpassengers_sarima.joblib", "notebook": "07_time_series.ipynb", "task": "forecast",
-        "icon": "✈️", "algo": "SARIMA(1,1,1)(0,1,1)12",
-        "title": {"en": "Air traffic forecast", "fr": "Prévision du trafic aérien"},
-        "desc": {"en": "Forecast monthly airline passengers with a seasonal ARIMA model and a 95% confidence interval.",
-                 "fr": "Prévoir le nombre mensuel de passagers aériens avec un modèle ARIMA saisonnier et un intervalle de confiance à 95 %."},
+    "flights_sarima": {
+        "file": "flights_sarima.joblib", "notebook": "07_time_series.ipynb", "task": "forecast",
+        "algo": "SARIMA(1,0,0)(0,1,1)12, March 2020 to December 2022 marked as missing",
+        "title": {"en": "Air passengers in France", "fr": "Passagers aériens en France"},
+        "desc": {"en": "Monthly passengers, forecast up to 24 months ahead with a 95% range.",
+                 "fr": "Passagers par mois, prévus jusqu'à 24 mois à l'avance avec un intervalle à 95 %."},
         "features": [],
-    },
-    "ames_prices": {
-        "file": "ames_prices.joblib", "notebook": "10_house_prices_regularisation.ipynb", "task": "regression",
-        "icon": "", "algo": "Gradient boosting on log(price)", "target": "SalePrice", "unit": "$",
-        "title": {"en": "House price", "fr": "Prix d'une maison"},
-        "desc": {"en": "Estimate the sale price of a house in Ames, Iowa (2006-2010) from ten characteristics.",
-                 "fr": "Estimer le prix de vente d'une maison à Ames, Iowa (2006-2010) à partir de dix caractéristiques."},
-        "sample": "data/samples/ames_sample.csv",
-        "features": [num("Overall Qual", 6, 1, 1, 10), num("Gr Liv Area", 1440, 10, 300, 4000), num("Total Bsmt SF", 990, 10, 0, 3500),
-                     num("Garage Cars", 2, 1, 0, 5), num("Full Bath", 2, 1, 0, 4), num("Year Built", 1973, 1, 1870, 2010),
-                     num("Year Remod/Add", 1993, 1, 1950, 2010), num("Lot Area", 9400, 100, 1300, 220000), num("Fireplaces", 1, 1, 0, 4),
-                     cat("Neighborhood", ["NAmes", "Blmngtn", "BrDale", "BrkSide", "ClearCr", "CollgCr", "Crawfor", "Edwards", "Gilbert", "IDOTRR", "MeadowV", "Mitchel", "NPkVill", "NWAmes", "NoRidge", "NridgHt", "OldTown", "SWISU", "Sawyer", "SawyerW", "Somerst", "StoneBr", "Timber", "Veenker"])],
     },
     "sms_spam": {
         "file": "sms_spam.joblib", "notebook": "17_nlp_text_classification.ipynb", "task": "text",
-        "icon": "", "algo": "TF-IDF + logistic regression", "labels": {"0": "Not spam", "1": "Spam"},
+        "algo": "TF-IDF + logistic regression", "labels": {"0": "Not spam", "1": "Spam"},
         "title": {"en": "Spam message", "fr": "Message indésirable"},
         "desc": {"en": "Paste an English text message: is it spam? The threshold is set to rarely block a real message.",
                  "fr": "Collez un SMS en anglais : est-ce du spam ? Le seuil est réglé pour bloquer rarement un vrai message."},
@@ -118,6 +135,8 @@ MODELS = {
 
 # Notebooks whose model is too heavy for the free host, or not useful as a live demo
 LIBRARY = [
+    {"id": "ames_prices", "notebook": "10_house_prices_regularisation.ipynb", "score": "R2", "base": "baseline_R2",
+     "title": {"en": "House prices: Ridge, Lasso, ElasticNet", "fr": "Prix de maisons : Ridge, Lasso, ElasticNet"}},
     {"id": "har_multiclass", "notebook": "11_multiclass_activity_sensors.ipynb", "score": "accuracy", "base": "baseline_accuracy",
      "title": {"en": "Movement from phone sensors", "fr": "Mouvement par capteurs de téléphone"}},
     {"id": "bike_xgboost", "notebook": "12_trees_to_boosting.ipynb", "score": "R2", "base": "baseline_R2",

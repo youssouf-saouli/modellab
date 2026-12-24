@@ -178,10 +178,10 @@ for name, model in MODELS.items():
 VERDICT = '''from scipy import stats
 CHOSEN = {model!r}
 def compare(a, b):
-    """Is model a really better than model b? Gap, and the smallest gap we can trust with these parts."""
-    gap = folds[b] - folds[a]; k, share = len(gap), len(X_test) / len(X_train)
+    """By how much, in share of its error, is model a better than model b? And the smallest gap we can trust with these parts."""
+    gap = 1 - folds[a] / np.maximum(folds[b], 1e-12); k, share = len(gap), len(X_test) / len(X_train)
     noise = stats.t.ppf(0.95, k - 1) * np.sqrt((1 / k + max(share, 1 / (k - 1))) * gap.var(ddof=1))     # corrected because the parts share training rows
-    return gap.mean(), max(noise, 0.02 * abs(folds[b].mean()))
+    return gap.mean(), max(noise, 0.02)
 best = min((m for m in folds if m != "baseline"), key=lambda m: folds[m].mean())
 gap, needed = compare(best, CHOSEN)
 useful = compare(CHOSEN, "baseline"); useful = useful[0] > useful[1]
@@ -299,7 +299,8 @@ class Lab:
         lost = 0 if '"' in text else max(0, sum(bool(l.strip(" ;,\t|")) for l in text.splitlines()) - 1 - len(df))
         cols = [self._column(c) for c in df]
         good = [c["name"] for c in cols if c["kind"] in ("number", "category") and c["missing"] < .5]
-        named = [c for c in good if re.search(r"price|prix|rent|loyer|target|label|class|churn|left|depart|late|retard|result|visitors|sales|ventes|amount|montant|score", c, re.I)]
+        named = [c for c in good if re.search(r"price|prix|rent|loyer|target|label|class|churn|left|depart|late|retard|result|visitors|sales|ventes|amount|montant|score|profit|rate$|taux|total|^cnt$|count$", c, re.I)]
+        good = [c for c in good if not re.search(r"^(year|month|day|week|annee|année|mois|jour|an)s?$", c, re.I)] or good
         return {"file": self.file, "rows": len(df), "columns": cols, "duplicates": int(df.duplicated().sum()), "lost_lines": int(lost),
                 "suggested": (named or good or [cols[-1]["name"]])[-1], "head": json.loads(df.head(6).astype(object).where(df.head(6).notna(), None).to_json(orient="values", date_format="iso")),
                 "dates": [c["name"] for c in cols if c["kind"] == "date"], "max_rows": MAX_ROWS}
@@ -310,8 +311,10 @@ class Lab:
         if u <= 1: kind = "constant"
         elif pd.api.types.is_datetime64_any_dtype(s): kind = "date"
         elif pd.api.types.is_numeric_dtype(s): kind = "id" if whole and u == len(v) and (re.search(r"(^|[\s_.-])(id|index|no|num|number|ref|code)s?($|[\s_.-])", c, re.I) or (v.diff().dropna() == 1).all()) else "number"
+        elif re.search(r"(^|[\s_.-])(id|ref|uuid|sku)s?($|[\s_.-])", c, re.I) and u > 50: kind = "id"                      # an identifier that comes back: customer, order
         elif v.astype(str).str.split().str.len().mean() > 4: kind = "text"
         else: kind = "id" if u > .9 * len(v) and u > 25 else "category"
+        if kind == "number" and whole and u > 20 and re.search(r"(^|[\s_.-])(postal|zip|zipcode|postcode|cp|code|phone|tel|siren|siret)($|[\s_.-])", c, re.I): kind = "code"
         return {"name": c, "kind": kind, "missing": round(float(s.isna().mean()), 4), "unique": u, "example": str(v.iloc[0])[:40] if len(v) else ""}
 
     # ---- step 2: look at the target
@@ -351,18 +354,40 @@ class Lab:
         else:
             for c in others:
                 i = cols[c]
-                if i["kind"] in ("constant", "id"): say(i["kind"], column=c); out["drop"].append(c)
+                if i["kind"] in ("constant", "id", "code"): say(i["kind"], column=c); out["drop"].append(c)
                 elif i["missing"] > .6: say("missing_most", column=c, share=i["missing"]); out["drop"].append(c)
                 elif i["missing"] > .05: say("missing", column=c, share=i["missing"])
             for c in others:
                 if c not in out["drop"] and self._gives_away(df, c, target, task): say("leak", column=c); out["drop"].append(c)
+            together = self._add_up(df, [c for c in others if c not in out["drop"] and cols[c]["kind"] == "number"], target) if task == "regression" else []
+            if together: say("leak_sum", names=together); out["drop"] += together
             if len(others) == len(out["drop"]):
                 raise LabError("no_features")
-            if out["dates"]: say("time", column=out["date"])
+            out["in_time"] = bool(out["dates"]) and self._regular(df[out["date"]])
+            if out["dates"]: say("series" if out["in_time"] else "time", column=out["date"])
         if len(df) > MAX_ROWS: say("sampled", n=len(df), max=MAX_ROWS)
         elif len(y) < 150: say("small", n=len(y))
         out["models"] = self._suitable(task, len(y), len(others) - len(out["drop"]))
         return out
+
+    def _regular(self, d):
+        """Does (almost) every day, month or hour have its row? Then the rows are a series in time."""
+        d = d.dropna().drop_duplicates().sort_values(); step = d.diff().median()
+        return len(d) >= 40 and step.total_seconds() > 0 and len(d) >= .9 * ((d.iloc[-1] - d.iloc[0]) / step + 1)
+
+    def _add_up(self, df, columns, target):
+        """Columns that give the answer when added together (casual + registered = total)."""
+        import numpy as np
+        d = df[[*columns, target]].dropna(); d = d.sample(min(len(d), 3000), random_state=0)
+        if len(columns) < 2 or len(d) < 50: return []
+        y = d[target].to_numpy(float); y = y - y.mean(); total = (y ** 2).sum()
+        def left(c):
+            X = d[c].to_numpy(float); X = (X - X.mean(0)) / (X.std(0) + 1e-12); return ((y - X @ np.linalg.lstsq(X, y, rcond=None)[0]) ** 2).sum() / total
+        if left(columns) > 1e-5: return []
+        need = list(columns)
+        for c in columns:                              # forget every column that is not needed to rebuild the answer
+            if len(need) > 1 and left([k for k in need if k != c]) <= 1e-5: need.remove(c)
+        return need
 
     def _gives_away(self, df, c, target, task):
         """Can one single column give the answer almost perfectly? Then it may have been written after the fact."""

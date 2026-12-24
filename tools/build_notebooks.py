@@ -5,58 +5,58 @@ WARNING: this overwrites the saved outputs of the notebooks it builds.
 from nbkit import C, DEMO, M, build
 
 
-build("01_linear_regression.ipynb", "Linear Regression — predict a startup's profit",
-      "Simple and multiple linear regression with scikit-learn, from a single feature to a full pipeline.", [
-(M, "## 1. Problem\nA venture fund wants to estimate the **profit** of a startup from its spending (R&D, administration, marketing) and its state. Target is continuous → **regression**."),
-(M, "## 2. Data\n`50_startups.csv` — 50 companies, 4 features, 1 target (`Profit`)."),
+build("01_linear_regression.ipynb", "Linear Regression — how much electricity will France use?",
+      "Simple and multiple linear regression with scikit-learn, from one feature to a full pipeline, on ten years of daily data.", [
+(M, "## 1. Problem\nThe grid operator must know how much electricity France will use, because electricity is hard to store. Consumption is a number → **regression**. The question here: *given the temperature and the kind of day*, how much does the country use in one day?"),
+(M, "## 2. Data\n`electricity_france_daily.csv` — one row per day from January 2016 to October 2026. Consumption in GWh (RTE) and the average of the 13 regional temperatures (ODRÉ), both under *Licence Ouverte 2.0*. Built by `tools/get_data.py`."),
 (C, """import pandas as pd, numpy as np, matplotlib.pyplot as plt, seaborn as sns
-df = pd.read_csv(data_path("data/50_startups.csv"))
-print(df.shape); df.head()"""),
-(C, """df.describe()"""),
-(C, """sns.heatmap(df.select_dtypes("number").corr(), annot=True, cmap="Blues"); plt.title("Correlations"); plt.show()"""),
-(M, "## 3. Cleaning\nCheck missing values and duplicates. `State` is categorical → one-hot encoding inside the pipeline."),
-(C, """print(df.isna().sum()); print("duplicates:", df.duplicated().sum())
-TARGET = "Profit"
-X, y = df.drop(columns=TARGET), df[TARGET]
-num_cols = X.select_dtypes("number").columns.tolist(); cat_cols = ["State"]"""),
-(M, "## 4. Model\n### 4a. Simple regression (one feature: R&D Spend)"),
-(C, """from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LinearRegression
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=42)
-simple = LinearRegression().fit(X_tr[["R&D Spend"]], y_tr)
-print(f"Profit = {simple.intercept_:,.0f} + {simple.coef_[0]:.3f} x R&D Spend")
-plt.scatter(X_te["R&D Spend"], y_te, label="real"); plt.plot(X_te["R&D Spend"], simple.predict(X_te[["R&D Spend"]]), "r", label="model")
-plt.xlabel("R&D Spend"); plt.ylabel("Profit"); plt.legend(); plt.show()"""),
-(M, "### 4b. Multiple regression pipeline (all features)"),
+df = pd.read_csv(data_path("data/electricity_france_daily.csv"), parse_dates=["date"], index_col="date")
+print(df.shape); print("missing:", df.isna().sum().sum(), "| days not in the file:", len(pd.date_range(df.index[0], df.index[-1])) - len(df)); df.tail()"""),
+(C, """fig, ax = plt.subplots(1, 2, figsize=(13, 4))
+df.gwh.groupby(df.index.year).mean().plot.bar(ax=ax[0], title="Average day of each year (GWh)"); ax[0].set_ylim(1000)
+sns.scatterplot(df, x="temperature", y="gwh", hue="day", s=8, ax=ax[1]).set_title("Cold days use more, hot days a little more"); plt.show()"""),
+(M, "## 3. Cleaning — give the line a chance\nThe cloud is not a straight line: it goes down until about 15 °C, then up again when air conditioning starts. A linear model can only draw straight lines, so we give it two columns: **degrees below 15** (heating) and **degrees above 20** (cooling).\n\nWhich years should it learn from? Since the energy crisis of autumn 2022, France uses less. We keep the last 12 months for the final test, and the 12 months before them to choose."),
+(C, """df["cold"], df["hot"] = (15 - df.temperature).clip(lower=0), (df.temperature - 20).clip(lower=0)
+TARGET = "gwh"; num_cols, cat_cols = ["cold", "hot"], ["month", "day"]; X = df[num_cols + cat_cols]; y = df[TARGET]
+test = slice("2025-11-01", "2026-10-31"); valid = slice("2024-11-01", "2025-10-31"); print(len(df[test]), "days for the test,", len(df[valid]), "to choose")"""),
+(M, "## 4. Model\n### 4a. Simple regression (one feature)"),
+(C, """from sklearn.linear_model import LinearRegression
+past = slice("2022-11-01", "2024-10-31"); simple = LinearRegression().fit(X.loc[past, ["cold"]], y[past])
+print(f"consumption = {simple.intercept_:,.0f} GWh + {simple.coef_[0]:.0f} GWh for each degree below 15")"""),
+(M, "### 4b. Multiple regression pipeline, and the choice of the years"),
 (C, """from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-pre = ColumnTransformer([("num", StandardScaler(), num_cols),
-                         ("cat", OneHotEncoder(handle_unknown="ignore", drop="first"), cat_cols)])
-model = Pipeline([("pre", pre), ("reg", LinearRegression())]).fit(X_tr, y_tr)
-coefs = pd.Series(model["reg"].coef_, index=model["pre"].get_feature_names_out()).sort_values()
-coefs.plot.barh(title="Standardised coefficients"); plt.show()"""),
-(M, "## 5. Evaluation\nMAE (average error in $), RMSE (penalises big errors), R² (share of variance explained)."),
-(C, """from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-def reg_report(m, Xt, yt):
-    p = m.predict(Xt)
-    return {"MAE": mean_absolute_error(yt, p), "RMSE": mean_squared_error(yt, p) ** 0.5, "R2": r2_score(yt, p)}
-print("simple  :", reg_report(simple, X_te[["R&D Spend"]], y_te))
-metrics = reg_report(model, X_te, y_te); print("multiple:", metrics)
-pred = model.predict(X_te)
-plt.scatter(y_te, pred); plt.plot([y.min(), y.max()], [y.min(), y.max()], "r--"); plt.xlabel("real"); plt.ylabel("predicted"); plt.show()
-sns.histplot(y_te - pred, kde=True).set_title("Residuals"); plt.show()"""),
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+def make():
+    pre = ColumnTransformer([("num", StandardScaler(), num_cols), ("cat", OneHotEncoder(handle_unknown="ignore", drop="first"), cat_cols)])
+    return Pipeline([("pre", pre), ("reg", LinearRegression())])
+errors = {start: mean_absolute_error(y[valid], make().fit(X[start:"2024-10-31"], y[start:"2024-10-31"]).predict(X[valid])) for start in ("2016-01-01", "2019-01-01", "2021-01-01", "2022-11-01")}
+print("error on the year used to choose, by first year of learning:", {k: round(v, 1) for k, v in errors.items()}); START = min(errors, key=errors.get)
+model = make().fit(X[START:"2025-10-31"], y[START:"2025-10-31"]); print("we learn from", START)"""),
+(C, """reg, pre = model["reg"], model["pre"]; scale = pre.named_transformers_["num"].scale_
+print(f"each degree below 15 °C: +{reg.coef_[0] / scale[0]:.0f} GWh | each degree above 20 °C: +{reg.coef_[1] / scale[1]:.0f} GWh")
+pd.Series(reg.coef_[2:], index=pre.get_feature_names_out()[2:]).sort_values().plot.barh(title="GWh compared with the reference day"); plt.show()
+print("reference:", pre.named_transformers_["cat"].categories_[0][0], "and", pre.named_transformers_["cat"].categories_[1][0])"""),
+(M, "## 5. Evaluation\nMAE (average error in GWh), RMSE (penalises big errors), R² (share of the variation explained). Two simple answers to beat: the average day, and **the same weekday one year earlier** (364 days before)."),
+(C, """def report(p, yt=y[test]): return {"MAE": mean_absolute_error(yt, p), "RMSE": mean_squared_error(yt, p) ** .5, "R2": r2_score(yt, p), "MAPE_pct": 100 * (np.abs(p - yt) / yt).mean()}
+pred = pd.Series(model.predict(X[test]), index=y[test].index); year_ago = y.shift(364, freq="D").reindex(y[test].index).fillna(y.shift(371, freq="D").reindex(y[test].index))   # one week further when that day is missing
+metrics = report(pred); board = pd.DataFrame({"average day": report(np.full(len(pred), y[START:"2025-10-31"].mean())), "same weekday last year": report(year_ago), "one feature": report(simple.predict(X.loc[test, ["cold"]])), "full model": metrics}).T.round(3); print(board)
+metrics["baseline_MAE"] = float(mean_absolute_error(y[test], year_ago)); metrics["baseline_MAPE_pct"] = float(100 * (np.abs(year_ago - y[test]) / y[test]).mean())
+ax = y[test].plot(figsize=(11, 3.5), label="real"); pred.plot(ax=ax, label="model"); ax.legend(); plt.show()"""),
+(C, """res = y[test] - pred; print("largest misses:"); print(pd.DataFrame({"real": y[test], "model": pred.round(), "gap": res.round()}).loc[res.abs().nlargest(8).index])
+sns.histplot(res, kde=True).set_title("Residuals (GWh)"); plt.show()"""),
+(M, "**Reading the result.** One rule for temperature and one for the kind of day explain most of the year. The largest misses are the Friday after Ascension, Christmas week and a very cold spell in January: things a calendar of public holidays and a straight line do not show. This is an *explanation* of a day, not yet a forecast: to predict next week, you must also forecast the temperature."),
 (C, """import joblib
-joblib.dump(model, MODELS / "startups_linreg.joblib")
-save_metrics("startups_linreg", metrics)"""),
-(C, DEMO + """save_demo("startups_linreg", demo_values(y_te, pred, "$"))"""),
+joblib.dump(model, MODELS / "electricity.joblib"); save_metrics("electricity", metrics)"""),
+(C, DEMO + """save_demo("electricity", demo_values(y[test], pred, "GWh", base=year_ago))"""),
 (M, """## 6. Adapt it to your data
 - [ ] Replace the CSV path and set `TARGET` to your numeric column.
-- [ ] Put numeric columns in `num_cols`, text/categorical ones in `cat_cols`.
-- [ ] Check linear assumptions: residuals centred on 0, no funnel shape in the residual plot.
-- [ ] Strongly skewed target (prices, salaries)? Try `np.log1p(y)` and invert with `np.expm1`.
-- [ ] Many correlated features? Try `Ridge` or `Lasso` instead of `LinearRegression`.
-- [ ] Always compare with a baseline (predicting the mean): R² must be clearly > 0."""),
+- [ ] Plot the target against each column first. A bend? Cut the column in two, as we did with 15 and 20 °C.
+- [ ] Check the residuals: centred on 0, no funnel shape, no pattern in time.
+- [ ] Rows ordered in time? Test on the most recent ones, never on random ones.
+- [ ] Old rows can hurt: compare several starting dates.
+- [ ] Always compare with a simple answer that a person could give."""),
 ])
 
 build("02_logistic_regression.ipynb", "Logistic Regression — Titanic survival",
@@ -156,75 +156,73 @@ d["examples"] = [{"real": r["real"], "x": {c: round(float(r[c]), 6) for c in X_t
 - [ ] Tune the winner with `GridSearchCV` (see notebook 04)."""),
 ])
 
-build("04_model_evaluation.ipynb", "Model Evaluation & Tuning — Adult Income",
-      "Train/test split, stratified K-fold, metrics for imbalanced data, GridSearchCV and threshold choice.", [
-(M, "## 1. Problem\nPredict whether a person earns **more than $50K/year** from census data. Classes are imbalanced (≈ 24 % positive), so accuracy alone is misleading."),
-(M, "## 2. Data\n`adult.csv.gz` — UCI *Adult* dataset, 32 561 rows, 14 features."),
+build("04_model_evaluation.ipynb", "Model Evaluation & Tuning — does this job pay more than 2,500 euros a month?",
+      "Train/test split, stratified K-fold, GridSearchCV, choice of the threshold, and a fairness check, on real French pay data.", [
+(M, "## 1. Problem\nIn France in 2023, which jobs pay **more than €2,500 net a month** (30,000 a year), full time and all year? The answer is yes or no → **classification**.\n\nWe describe the *job*: its family, sector, region, size of the workplace and contract. Sex and age are in the file, but we do **not** give them to the model. We only use them at the end, to check it."),
+(M, "## 2. Data\n`jobs_france_2023.csv.gz` — 60,000 records drawn at random from INSEE's *Description des emplois salariés en 2023* (anonymous detail file, based on employers' declarations). Kept: full time, paid all year, without private households, business owners and the rarest cases. Pay is given in brackets, so the limit of 30,000 is exact."),
 (C, """import pandas as pd, numpy as np, matplotlib.pyplot as plt, seaborn as sns
-df = pd.read_csv(data_path("data/adult.csv.gz")); print(df.shape); df.head()"""),
-(C, """df["income"].value_counts(normalize=True).plot.bar(title="Target balance"); plt.show()"""),
-(M, "## 3. Cleaning & feature engineering"),
-(C, """print(df.isna().sum()[df.isna().sum() > 0]); print("duplicates:", df.duplicated().sum())
-df = df.drop_duplicates().drop(columns=["fnlwgt", "education"])  # fnlwgt = sampling weight, education duplicated by education_num
-df["y"] = (df["income"] == ">50K").astype(int); df = df.drop(columns="income")
-df["capital_net"] = df["capital_gain"] - df["capital_loss"]
-X, y = df.drop(columns="y"), df["y"]
-num_cols = X.select_dtypes("number").columns.tolist(); cat_cols = X.select_dtypes(exclude="number").columns.tolist()
-print(num_cols, cat_cols)"""),
+df = pd.read_csv(data_path("data/jobs_france_2023.csv.gz"), dtype=str); print(df.shape); df.head()"""),
+(C, """df["y"] = (df.net_pay_bracket >= "20").astype(int)      # bracket 20 starts at 30,000 euros a year
+print(df.y.value_counts(normalize=True).round(3)); df.groupby("job").y.mean().sort_values().plot.bar(title="Share above 2,500 euros, by job family (INSEE code)", figsize=(11, 3)); plt.show()"""),
+(M, "## 3. Cleaning\nTwo people with the same job, sector and pay are two real people here: identical rows are **not** errors, and we keep them. All columns are categories → one-hot encoding inside the pipeline."),
 (C, """from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
-pre = ColumnTransformer([
-    ("num", StandardScaler(), num_cols),
-    ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore", min_frequency=20, sparse_output=False)), cat_cols)])"""),
-(M, "## 4. Model — baseline vs. candidates with stratified K-fold"),
+from sklearn.preprocessing import OneHotEncoder
+FEATURES = ["job", "sector", "region", "size", "contract"]; print("missing:", df[FEATURES].isna().sum().sum())
+X, y = df[FEATURES], df["y"]; X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+pre = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20, sparse_output=False), FEATURES)])"""),
+(M, "## 4. Model — baselines vs. candidates with stratified K-fold\nTwo simple answers: always *no*, and *look only at the job family*."),
 (C, """from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.model_selection import StratifiedKFold, cross_validate
-cands = {"Baseline": DummyClassifier(), "LogReg": LogisticRegression(max_iter=2000),
-         "Tree": DecisionTreeClassifier(max_depth=8), "RandomForest": RandomForestClassifier(200, max_depth=14, n_jobs=-1, random_state=42),
-         "GradBoost": HistGradientBoostingClassifier(random_state=42)}
+only_job = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), ["job"])])
+cands = {"Always no": (pre, DummyClassifier()), "Job family only": (only_job, LogisticRegression(max_iter=2000)), "LogReg": (pre, LogisticRegression(max_iter=2000)),
+         "Tree": (pre, DecisionTreeClassifier(max_depth=8, random_state=42)), "RandomForest": (pre, RandomForestClassifier(100, max_depth=14, random_state=42)), "GradBoost": (pre, HistGradientBoostingClassifier(random_state=42))}
 cv = StratifiedKFold(5, shuffle=True, random_state=42); rows = {}
-for n, c in cands.items():
-    r = cross_validate(Pipeline([("pre", pre), ("clf", c)]), X_tr, y_tr, cv=cv, scoring=["accuracy", "f1", "roc_auc"], n_jobs=-1)
+for n, (p, c) in cands.items():
+    r = cross_validate(Pipeline([("pre", p), ("clf", c)]), X_tr, y_tr, cv=cv, scoring=["accuracy", "f1", "roc_auc"])
     rows[n] = {k[5:]: v.mean() for k, v in r.items() if k.startswith("test_")}
-pd.DataFrame(rows).T.sort_values("f1", ascending=False)"""),
+pd.DataFrame(rows).T.sort_values("roc_auc", ascending=False).round(4)"""),
 (M, "### Hyper-parameter tuning with GridSearchCV"),
 (C, """from sklearn.model_selection import GridSearchCV
 pipe = Pipeline([("pre", pre), ("clf", HistGradientBoostingClassifier(random_state=42))])
-grid = GridSearchCV(pipe, {"clf__learning_rate": [0.05, 0.1], "clf__max_depth": [None, 6], "clf__max_iter": [200, 400]},
-                    cv=cv, scoring="roc_auc", n_jobs=-1).fit(X_tr, y_tr)
+grid = GridSearchCV(pipe, {"clf__learning_rate": [0.05, 0.1], "clf__max_leaf_nodes": [15, 31], "clf__max_iter": [100, 250]}, cv=cv, scoring="roc_auc").fit(X_tr, y_tr)
 print(grid.best_params_, round(grid.best_score_, 4)); model = grid.best_estimator_"""),
-(M, "## 5. Evaluation — metrics, ROC/PR curves, learning curve, threshold"),
-(C, """from sklearn.metrics import classification_report, accuracy_score, f1_score, roc_auc_score, precision_recall_curve, ConfusionMatrixDisplay, RocCurveDisplay, PrecisionRecallDisplay
-proba = model.predict_proba(X_te)[:, 1]; pred = (proba >= 0.5).astype(int)
-print(classification_report(y_te, pred))
-fig, ax = plt.subplots(1, 3, figsize=(16, 4))
-ConfusionMatrixDisplay.from_predictions(y_te, pred, ax=ax[0]); RocCurveDisplay.from_predictions(y_te, proba, ax=ax[1]); PrecisionRecallDisplay.from_predictions(y_te, proba, ax=ax[2]); plt.show()"""),
-(C, """# Choose the threshold that maximises F1 with out-of-fold predictions on the TRAINING set, then apply it once to the test set
-from sklearn.model_selection import cross_val_predict
-oof = cross_val_predict(model, X_tr, y_tr, cv=cv, method="predict_proba", n_jobs=-1)[:, 1]
-p, r, t = precision_recall_curve(y_tr, oof); f1s = 2 * p * r / (p + r + 1e-9)
-best_t = float(t[f1s[:-1].argmax()]); pred_t = (proba >= best_t).astype(int)
-metrics = {"accuracy": accuracy_score(y_te, pred_t), "F1": f1_score(y_te, pred_t), "ROC_AUC": roc_auc_score(y_te, proba), "threshold": best_t}
-print(metrics)"""),
+(M, "## 5. Evaluation — threshold, curves, fairness\n### The threshold\nThe model gives a score between 0 and 1. *You* decide from which score to say yes. We choose it on the training rows only, with out-of-fold scores. Here the two mistakes cost the same, so we look for the most right answers. If a wrong *yes* cost three times more, the best threshold would move up."),
+(C, """from sklearn.model_selection import cross_val_predict
+from sklearn.metrics import classification_report, accuracy_score, f1_score, roc_auc_score, ConfusionMatrixDisplay, RocCurveDisplay, PrecisionRecallDisplay
+oof = cross_val_predict(model, X_tr, y_tr, cv=cv, method="predict_proba")[:, 1]; grid_t = np.round(np.arange(.2, .81, .01), 2)
+acc = np.array([accuracy_score(y_tr, oof >= t) for t in grid_t]); cost = np.array([(3 * ((oof >= t) & (y_tr == 0)) + ((oof < t) & (y_tr == 1))).mean() for t in grid_t])
+best_t = float(grid_t[acc.argmax()]); print("threshold with equal costs:", best_t, "| if a wrong yes costs 3 times more:", grid_t[cost.argmin()])
+plt.plot(grid_t, acc); plt.axvline(best_t, ls="--"); plt.xlabel("threshold"); plt.ylabel("right answers (training, out of fold)"); plt.show()"""),
+(C, """proba = model.predict_proba(X_te)[:, 1]; pred_t = (proba >= best_t).astype(int); print(classification_report(y_te, pred_t, digits=3))
+job_only = Pipeline([("pre", only_job), ("clf", LogisticRegression(max_iter=2000))]).fit(X_tr, y_tr).predict(X_te)
+metrics = {"accuracy": accuracy_score(y_te, pred_t), "F1": f1_score(y_te, pred_t), "ROC_AUC": roc_auc_score(y_te, proba), "threshold": best_t, "baseline_accuracy": max(y_te.mean(), 1 - y_te.mean()), "job_only_accuracy": accuracy_score(y_te, job_only)}; print(metrics)
+fig, ax = plt.subplots(1, 3, figsize=(16, 4)); ConfusionMatrixDisplay.from_predictions(y_te, pred_t, ax=ax[0]); RocCurveDisplay.from_predictions(y_te, proba, ax=ax[1]); PrecisionRecallDisplay.from_predictions(y_te, proba, ax=ax[2]); plt.show()"""),
+(M, "### Fairness: a model can be unfair without seeing the sex\nThe model says the same thing for a woman and a man in the same kind of job. Reality does not."),
+(C, """t = df.loc[X_te.index].assign(said=pred_t); t["sex"] = t.sex.map({"1": "men", "2": "women"})
+g = t.groupby("sex").agg(people=("y", "size"), really_above=("y", "mean"), model_says_above=("said", "mean")); g["right"] = t.y.eq(t.said).groupby(t.sex).mean(); print(g.round(3))
+print("\\nWhat we give up by not using age and sex:")
+for extra in ([], ["age_band"], ["age_band", "sex"]):
+    c = FEATURES + extra; q = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20, sparse_output=False), c)])
+    m = Pipeline([("pre", q), ("clf", HistGradientBoostingClassifier(random_state=42))]).fit(df.loc[X_tr.index, c], y_tr); print(f"{' + '.join(['job description'] + extra):42s} accuracy {m.score(df.loc[X_te.index, c], y_te):.3f}")"""),
+(M, "**Reading the result.** Age and sex would add about one or two points, because they really go with pay in France. Using them would mean *judging a person by them*, so we do without. In reality, 48 % of the men and 38 % of the women are above the limit. The model says 39 % and 36 %: it only sees the job, so it shows the part of the gap that comes from *which* jobs they have, and misses the rest. Never use such a model to set a salary."),
 (C, """from sklearn.model_selection import learning_curve
-sizes, tr, va = learning_curve(model, X_tr, y_tr, cv=3, scoring="roc_auc", train_sizes=[0.1, 0.3, 0.6, 1.0], n_jobs=-1)
-plt.plot(sizes, tr.mean(1), "o-", label="train"); plt.plot(sizes, va.mean(1), "o-", label="validation"); plt.legend(); plt.title("Learning curve"); plt.show()"""),
+sizes, tr_s, te_s = learning_curve(model, X_tr, y_tr, cv=cv, scoring="roc_auc", train_sizes=[.1, .3, .6, 1.0])
+plt.plot(sizes, tr_s.mean(1), "o-", label="train"); plt.plot(sizes, te_s.mean(1), "o-", label="validation"); plt.title("Learning curve"); plt.legend(); plt.show()"""),
 (C, """import joblib
-joblib.dump({"model": model, "threshold": best_t}, MODELS / "adult_income_gb.joblib", compress=3); save_metrics("adult_income_gb", metrics)"""),
-(C, DEMO + """save_demo("adult_income_gb", demo_yes_no(proba, y_te, pred_t))"""),
+joblib.dump({"model": model, "threshold": best_t}, MODELS / "job_pay.joblib", compress=3); save_metrics("job_pay", metrics)"""),
+(C, DEMO + """save_demo("job_pay", demo_yes_no(proba, y_te, pred_t))"""),
 (M, """## 6. Adapt it to your data
-- [ ] Always start with a `DummyClassifier` baseline.
-- [ ] Imbalanced target → report F1, recall, PR-AUC; use `StratifiedKFold`.
+- [ ] Always start with a `DummyClassifier`, then with the single best column.
+- [ ] Unbalanced answers → report F1, recall, PR-AUC; use `StratifiedKFold`.
 - [ ] Tune on the training set only (cross-validation); touch the test set once at the end.
-- [ ] Never choose the threshold on the test set: use out-of-fold predictions, and the business cost of false positives vs false negatives.
-- [ ] Learning curve: big train/validation gap = overfitting (simplify or add data); both low = underfitting."""),
+- [ ] Never choose the threshold on the test set: use out-of-fold scores, and the real cost of each mistake.
+- [ ] Keep sensitive columns (sex, age, origin) out of the model, but **use them to check it**.
+- [ ] Learning curve: big gap = overfitting (simplify or add data); both low = missing information."""),
 ])
 
 build("05_neural_networks_mlp.ipynb", "Neural Networks (MLP) — handwritten digits (MNIST)",
@@ -318,50 +316,62 @@ metrics = {"accuracy": accuracy_score(y_te, pred), "F1_macro": f1_score(y_te, pr
 - [ ] Look at the confusion matrix: confused pairs (cat/dog) show where more data or augmentation helps."""),
 ])
 
-build("07_time_series.ipynb", "Time Series Forecasting — Air passengers (SARIMA)",
-      "Trend, seasonality, stationarity (ADF test), decomposition, ACF/PACF and a SARIMA forecast.", [
-(M, "## 1. Problem\nForecast the monthly number of **airline passengers** for the next 2 years. The series has a trend and a yearly seasonality."),
-(M, "## 2. Data\n`airpassengers.csv` — monthly totals 1949-1960 (thousands)."),
+build("07_time_series.ipynb", "Time Series Forecasting — air passengers in France, and what to do with COVID",
+      "Trend, seasonality, stationarity, ACF/PACF and SARIMA on a real series with a huge accident in the middle.", [
+(M, "## 1. Problem\nForecast the monthly number of **air passengers in France** for the next 2 years. The series has a trend, a yearly season, and an accident: COVID."),
+(M, "## 2. Data\n`flights_france_monthly.csv` — passengers carried, all flights to, from and inside France, January 2002 to April 2026 (Eurostat, table `avia_paoc`, updated 3 December 2026). Built by `tools/get_data.py`."),
 (C, """import pandas as pd, numpy as np, matplotlib.pyplot as plt
-s = pd.read_csv(data_path("data/airpassengers.csv"), sep=";", parse_dates=["Month"], index_col="Month")["Passengers"].asfreq("MS")
-ax = s.plot(label="passengers", figsize=(10, 3.5)); s.rolling(12).mean().plot(ax=ax, label="12-month moving average"); ax.legend(); plt.show()"""),
-(M, "## 3. Cleaning — stationarity\nVariance grows with the level → log transform. The **ADF test** checks stationarity (p < 0.05 = stationary)."),
+s = pd.read_csv(data_path("data/flights_france_monthly.csv"), parse_dates=["month"], index_col="month")["passengers"].asfreq("MS") / 1e6
+print("missing:", s.isna().sum(), "| last month:", s.index[-1].date()); ax = s.plot(label="million passengers", figsize=(11, 3.5)); s.rolling(12).mean().plot(ax=ax, label="12-month average"); ax.legend(); plt.show()
+print("April 2019:", round(s["2019-04-01"], 1), "| April 2020:", round(s["2020-04-01"], 2), "million")"""),
+(M, "## 3. Cleaning — stationarity\nThe season grows with the level → log. The **ADF test** checks stationarity (p < 0.05 = stationary). We run it on the years before COVID, because one accident of this size would decide the result alone."),
 (C, """from statsmodels.tsa.stattools import adfuller
 from statsmodels.tsa.seasonal import seasonal_decompose
-print("missing:", s.isna().sum())
-log_s = np.log(s)
-for name, x in {"raw": s, "log": log_s, "log diff": log_s.diff().dropna(), "log diff + seasonal diff": log_s.diff().diff(12).dropna()}.items():
-    print(f"{name:28s} ADF p-value = {adfuller(x)[1]:.4f}")
-seasonal_decompose(log_s, model="additive", period=12).plot(); plt.show()"""),
-(C, """from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-d = log_s.diff().diff(12).dropna(); fig, ax = plt.subplots(1, 2, figsize=(12, 3.5))
-plot_acf(d, lags=36, ax=ax[0]); plot_pacf(d, lags=36, ax=ax[1]); plt.show()"""),
-(M, "## 4. Model — SARIMA(1,1,1)(0,1,1)₁₂ on the log series\nTrain on 1949-1958, test on 1959-1960."),
-(C, """from statsmodels.tsa.statespace.sarimax import SARIMAX
-train, test = log_s[:"1958"], log_s["1959":]
-ORDER, SEASONAL = (1, 1, 1), (0, 1, 1, 12)
-res = SARIMAX(train, order=ORDER, seasonal_order=SEASONAL).fit(disp=False); print(res.summary().tables[1])"""),
-(M, "## 5. Evaluation"),
-(C, """fc = np.exp(res.get_forecast(len(test)).predicted_mean); real = np.exp(test)
-mae = (fc - real).abs().mean(); mape = ((fc - real).abs() / real).mean() * 100
-naive = np.exp(train.iloc[-12:]).values; naive_mape = (np.abs(np.tile(naive, 2) - real.values) / real.values).mean() * 100
-print(f"SARIMA MAE={mae:.1f}  MAPE={mape:.2f}%  | seasonal-naive MAPE={naive_mape:.2f}%")
-ax = s.plot(label="real", figsize=(10, 3.5)); fc.plot(ax=ax, label="forecast"); ax.legend(); plt.show()
-res.plot_diagnostics(figsize=(11, 6)); plt.show()
-metrics = {"MAE": mae, "MAPE_pct": mape, "naive_MAPE_pct": naive_mape}"""),
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+log_s = np.log(s); calm = log_s[:"2020-01"]
+for name, x in {"log": calm, "log, change over 12 months": calm.diff(12).dropna(), "the same, change over 1 month": calm.diff(12).diff().dropna()}.items(): print(f"{name:32s} ADF p-value = {adfuller(x)[1]:.4f}")
+seasonal_decompose(calm, model="additive", period=12).plot(); plt.show()
+d = calm.diff(12).dropna(); fig, ax = plt.subplots(1, 2, figsize=(12, 3.5)); plot_acf(d, lags=36, ax=ax[0]); plot_pacf(d, lags=36, ax=ax[1]); plt.show()"""),
+(M, "## 4. Model — SARIMA, with three ways to treat COVID\n1. **Pretend nothing happened:** give the model every month.\n2. **Hide the accident:** mark March 2020 to December 2022 as missing. SARIMA can cross a gap, because it estimates a hidden state.\n3. **Hide it, and allow a new level** after it.\n\nWe choose on two earlier 12-month forecasts (starting in November 2022 and May 2023). The **last 24 months** wait for the end."),
+(C, """import warnings; warnings.filterwarnings("ignore")
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+SEASONAL = (0, 1, 1, 12); GAP = slice("2020-03", "2022-12")
+def fit(train, treat, order):
+    y = np.log(train); x = None
+    if treat != "nothing": y[GAP] = np.nan
+    if treat == "gap + new level": x = (y.index >= "2020-03").astype(float)
+    return SARIMAX(y, exog=x, order=order, seasonal_order=SEASONAL).fit(disp=False, maxiter=200)
+def forecast(m, treat, h): return m.get_forecast(h, exog=np.ones(h) if treat == "gap + new level" else None)
+def mape(real, p): return float(100 * (np.abs(np.asarray(p) - real.values) / real.values).mean())
+def split(end, h): e = pd.Timestamp(end); return s[:e], s[e + pd.DateOffset(months=1):e + pd.DateOffset(months=h)]
+def repeat(tr, h): return np.tile(tr[-12:].values, 3)[:h]
+dev = [split("2022-10-01", 12), split("2023-04-01", 12)]; rows = {"repeat the last known year": [mape(te, repeat(tr, 12)) for tr, te in dev]}
+for treat in ("nothing", "gap", "gap + new level"):
+    for order in ((0, 1, 1), (1, 1, 1), (1, 0, 0), (1, 0, 1)): rows[(treat, order)] = [mape(te, np.exp(forecast(fit(tr, treat, order), treat, 12).predicted_mean)) for tr, te in dev]
+board = pd.DataFrame(rows, index=["Nov 2022 - Oct 2023", "May 2023 - Apr 2024"]).T; board["average"] = board.mean(axis=1); print(board.sort_values("average").round(1).to_string())
+TREAT, ORDER = min((k for k in rows if isinstance(k, tuple)), key=lambda k: np.mean(rows[k])); print("chosen:", TREAT, ORDER)"""),
+(M, "## 5. Evaluation — the last 24 months, once"),
+(C, """train, test = split("2024-04-01", 24); res = fit(train, TREAT, ORDER); g = forecast(res, TREAT, 24); fc = np.exp(g.predicted_mean); ci = np.exp(g.conf_int()); naive = repeat(train, 24)
+metrics = {"MAE": float((fc - test).abs().mean()), "MAPE_pct": mape(test, fc), "naive_MAPE_pct": mape(test, naive), "no_covid_care_MAPE_pct": mape(test, np.exp(forecast(fit(train, "nothing", ORDER), "nothing", 24).predicted_mean))}
+print({k: round(v, 2) for k, v in metrics.items()})
+tr12, te12 = split("2025-04-01", 12); m12 = np.exp(forecast(fit(tr12, TREAT, ORDER), TREAT, 12).predicted_mean)
+metrics["last12_MAPE_pct"], metrics["last12_naive_MAPE_pct"] = mape(te12, m12), mape(te12, repeat(tr12, 12)); print("last 12 months only, with one more year to learn:", round(metrics["last12_MAPE_pct"], 2), "| repeat the last year:", round(metrics["last12_naive_MAPE_pct"], 2))
+ax = s["2017":].plot(label="real", figsize=(11, 3.5)); fc.plot(ax=ax, label="forecast"); ax.fill_between(ci.index, ci.iloc[:, 0], ci.iloc[:, 1], alpha=.2); ax.axvspan("2020-03", "2022-12", color="grey", alpha=.15, label="hidden from the model"); ax.legend(); plt.show()
+print("real months inside the 95 % range:", int(((test >= ci.iloc[:, 0]) & (test <= ci.iloc[:, 1])).sum()), "of 24")"""),
+(M, "**Reading the result.** Two lessons. *One:* what you do with COVID matters far more than the parameters of the model. *Two:* flights are so regular that repeating the last known year is almost as good; on the last 12 months alone, it is even a little better. The model still brings one thing the simple rule cannot: a range.\n\nIn the last test, some other rows of the table would have done better. We only know that now, so we do not change our choice."),
 (C, """# Refit on the full history for the app (forecast the future)
 import joblib
-full = SARIMAX(log_s, order=ORDER, seasonal_order=SEASONAL).fit(disp=False)
-joblib.dump({"order": ORDER, "seasonal_order": SEASONAL, "params": full.params.values, "history": s}, MODELS / "airpassengers_sarima.joblib")
-save_metrics("airpassengers_sarima", metrics)"""),
-(C, DEMO + """g = res.get_forecast(len(test)); ci = np.exp(g.conf_int())   # model trained before 1959, compared with 1959-1960
-save_demo("airpassengers_sarima", {"kind": "series", "n": len(test), "dates": [d_.strftime("%Y-%m") for d_ in s.index], "real": s.tolist(), "start": len(train), "pred": fc.round(1).tolist(), "low": ci.iloc[:, 0].round(1).tolist(), "high": ci.iloc[:, 1].round(1).tolist()})"""),
+full = fit(s, TREAT, ORDER); joblib.dump({"order": ORDER, "seasonal_order": SEASONAL, "params": full.params.values, "history": s, "gap": (GAP.start, GAP.stop), "new_level": TREAT == "gap + new level"}, MODELS / "flights_sarima.joblib")
+save_metrics("flights_sarima", metrics)"""),
+(C, DEMO + """show = s["2016":]   # model trained until April 2024, compared with May 2024 - April 2026
+save_demo("flights_sarima", {"kind": "series", "n": len(test), "dates": [d_.strftime("%Y-%m") for d_ in show.index], "real": show.round(3).tolist(), "start": len(show) - 24, "pred": fc.round(3).tolist(), "low": ci.iloc[:, 0].round(3).tolist(), "high": ci.iloc[:, 1].round(3).tolist(), "last12": [metrics["last12_MAPE_pct"], metrics["last12_naive_MAPE_pct"]]})"""),
 (M, """## 6. Adapt it to your data
 - [ ] Parse dates (`parse_dates`, `index_col`) and set a regular frequency with `.asfreq()` ("D", "W", "MS").
-- [ ] Multiplicative pattern (bigger swings when higher)? Model `np.log(y)`.
-- [ ] Set the seasonal period: 12 (monthly/yearly), 7 (daily/weekly), 52 (weekly/yearly).
-- [ ] Make it stationary (ADF p < 0.05) with differencing; read p/q from PACF/ACF, or use a small grid search on AIC.
-- [ ] Always split by time (never shuffle) and beat a seasonal-naive baseline."""),
+- [ ] Bigger swings when higher? Model `np.log(y)`.
+- [ ] Set the seasonal period: 12 (months/year), 7 (days/week), 52 (weeks/year).
+- [ ] An accident in the middle (COVID, strike, broken sensor)? Mark it as missing and compare with doing nothing.
+- [ ] Always split by time, and compare with the same month of the last known year.
+- [ ] If the simple rule is as good, use the simple rule."""),
 ])
 
 build("08_eda_superstore.ipynb", "Exploratory Data Analysis with pandas — Superstore sales",

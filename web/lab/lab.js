@@ -29,7 +29,7 @@ const Lab = {
   kill() { if (this.worker) this.worker.terminate(); this.worker = null; this.wait = {}; },
 
   /* ---------------- page ---------------- */
-  show(page) { this.page = page; if (!this.s) this.s = this.fresh(); this.draw(); },
+  show(page) { this.page = page; if (!this.s) this.s = this.fresh(); this.draw(); if (this.waiting) { const w = this.waiting; this.waiting = null; this.open(w.name, w.blob); } },   // a file handed over by the simple mode
   relang() { this.draw(); if (this.s.result) this.s.stale = true; },
   redraw() { this.draw(); },
   nm(m) { return T2(LAB_MODELS[m].n); },
@@ -65,7 +65,7 @@ const Lab = {
   },
   found() {
     const s = this.s, l = s.look, pc = (v) => Math.round(v * 100), list = [...(s.info.lost_lines ? [{ code: "lost", n: s.info.lost_lines }] : []), ...l.issues];
-    const li = (i) => { const o = { ...i, column: i.column, names: (i.names || []).join(", "), share: i.share != null ? pc(i.share) : "" }; return `<li class="${["leak", "imbalance", "small", "lost"].includes(i.code) ? "hot" : ""}">${ic(["leak", "imbalance", "small", "lost"].includes(i.code) ? "warn" : "check")}<span>${esc(fill(t("i_" + i.code), o))}</span></li>`; };
+    const li = (i) => { const o = { ...i, column: i.column, names: (i.names || []).join(", "), share: i.share != null ? pc(i.share) : "" }; return `<li class="${["leak", "leak_sum", "imbalance", "small", "lost"].includes(i.code) ? "hot" : ""}">${ic(["leak", "leak_sum", "imbalance", "small", "lost"].includes(i.code) ? "warn" : "check")}<span>${esc(fill(t("i_" + i.code), o))}</span></li>`; };
     const max = l.balance ? Math.max(...l.balance.map((b) => b[1])) : 1;
     return `<div class="two"><div class="box"><h3>${t("lab_found")}</h3>${list.length ? `<ul class="found">${list.map(li).join("")}</ul>` : `<p>${t("lab_nothing")}</p>`}</div>
       ${l.task === "forecast" ? "" : `<div class="box">`}${l.balance ? `<h3>${t("lab_balance")}</h3><div class="bars">${l.balance.slice(0, 8).map(([k, n]) => `<div class="bar"><span class="lbl" title="${esc(k)}">${esc(k)}</span><span class="track"><span class="fill" style="--w:${(100 * n) / max}%"></span></span><span class="pc">${n.toLocaleString(lang)}</span></div>`).join("")}</div>` : ""}
@@ -129,7 +129,7 @@ const Lab = {
   async look() {
     const s = this.s; this.old(); s.error2 = s.look = null; s.busy2 = true; s.stopped = false; this.draw();
     const r = await this.call("inspect", { target: s.target, task: s.task || null, date: s.date || null }); if (this.s !== s) return; s.busy2 = false;
-    if (r.error) s.error2 = r; else { s.look = r.ok; s.task = r.ok.task; s.off = new Set(r.ok.drop); if (!r.ok.models.some((m) => m.id === s.model)) s.model = "forest"; } this.draw();
+    if (r.error) s.error2 = r; else { s.look = r.ok; s.task = r.ok.task; s.off = new Set(r.ok.drop); s.inTime = !!r.ok.in_time; if (!r.ok.models.some((m) => m.id === s.model)) s.model = "forest"; } this.draw();
   },
   async train() {
     const s = this.s; s.result = s.error4 = s.nb = null; s.busy4 = true; s.stopped = false; this.done = 0; this.draw(); this.jump("#s4");

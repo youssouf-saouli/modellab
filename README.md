@@ -10,9 +10,9 @@
 
 Made by **Youssouf SAOULI**. Three parts:
 
-1. **For everyone.** Ten everyday questions: what is this house worth, is this message spam, which digit did I draw… You answer a few questions, the model replies, and a chart shows its answers next to the truth on cases it had never seen.
+1. **For everyone.** Ten everyday questions: what is this home worth in France, does this job pay more than €2,500, is this message spam… You answer a few questions, the model replies, and a chart shows its answers next to the truth on cases it had never seen.
 2. **Advanced, for developers.** Bring your own CSV and choose a model. ModelLab checks the data, compares your model with the others, and says if you should switch. It then gives you the notebook and the predictions.
-3. **22 notebooks.** One per technique, saved with their results.
+3. **23 notebooks.** One per technique, saved with their results.
 
 There is **no server**. The models, and even the training on your file, run in your browser: the file never leaves your computer.
 
@@ -24,13 +24,13 @@ Every notebook follows the same template, so it doubles as a starting point for 
 
 | # | Technique | Dataset | Open |
 |---|-----------|---------|------|
-| 01 | Linear regression (simple & multiple) | 50 Startups | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/01_linear_regression.ipynb) |
+| 01 | Linear regression, on the electricity France uses | RTE, ODRÉ 2016-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/01_linear_regression.ipynb) |
 | 02 | Logistic regression (binary classification) | Titanic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/02_logistic_regression.ipynb) |
 | 03 | Classification models compared (KNN, tree, random forest, SVM, logistic) | Dry Bean (UCI) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/03_classification_models.ipynb) |
-| 04 | Model evaluation & tuning (K-fold, GridSearchCV, ROC/PR, threshold) | Adult Income (UCI) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/04_model_evaluation.ipynb) |
+| 04 | Model evaluation & tuning (K-fold, GridSearchCV, threshold, fairness) | INSEE pay data 2023 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/04_model_evaluation.ipynb) |
 | 05 | Neural networks — multilayer perceptron (Keras) | MNIST | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/05_neural_networks_mlp.ipynb) |
 | 06 | Computer vision — convolutional neural network (Keras) | CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/06_computer_vision_cnn.ipynb) |
-| 07 | Time series — stationarity, ACF/PACF, SARIMA forecast | Air Passengers | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/07_time_series.ipynb) |
+| 07 | Time series: stationarity, SARIMA, and how to treat COVID | Eurostat flights 2002-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/07_time_series.ipynb) |
 | 08 | Exploratory data analysis with pandas | Sample Superstore | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/08_eda_superstore.ipynb) |
 | 09 | Linear algebra for ML with NumPy | synthetic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/09_linear_algebra_numpy.ipynb) |
 | 10 | House prices: outliers, VIF, influence, Ridge, Lasso, ElasticNet | Ames Housing | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/10_house_prices_regularisation.ipynb) |
@@ -46,6 +46,7 @@ Every notebook follows the same template, so it doubles as a starting point for 
 | 20 | RAG and prompting, with measured search and checked JSON | SQuAD | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/20_rag_and_prompting.ipynb) |
 | 21 | Object detection and segmentation: IoU, NMS, AP | Penn-Fudan | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/21_detection_segmentation.ipynb) |
 | 22 | Perceptron, convolution by hand, regularisation, transfer learning | MNIST, CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/22_training_neural_networks.ipynb) |
+| 23 | Home prices: clean sales, encoding a town without a leak, common-sense constraints | DVF 2024-2025 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/23_home_prices_france.ipynb) |
 
 Notebooks 18 to 21 download public models or data on the first run. In Colab, 12, 19 and 20 need `!pip install -q optuna seqeval rank_bm25` first. Data sources and licences: [data/SOURCES.md](data/SOURCES.md).
 
@@ -53,17 +54,21 @@ All notebooks are saved **with their outputs** (readable directly on GitHub) and
 
 ## The simple mode
 
-| Question | Model | On cases it had never seen |
-|---|---|---|
-| What is this house worth? | gradient boosting | half of the answers less than 6 % away, 8 out of 10 less than 12 % |
-| Is this message spam? | TF-IDF + logistic regression | right 99 times out of 100 (simple answer: 87) |
-| Which digit did you draw? | neural network (MLP) | right 98 times out of 100 (simple answer: 11) |
-| What is in this photo? | CNN | right 69 times out of 100 (simple answer: 10) |
-| How many people will take the plane? | SARIMA | 8 % off on average (simple answer: 16 % off) |
-| Would this passenger have survived? | logistic regression | right 80 times out of 100 (simple answer: 61) |
-| Which kind of bean is this? | SVM | right 92 times out of 100 (simple answer: 26) |
-| More than $50,000 a year in 1994? | gradient boosting | right 87 times out of 100 (simple answer: 76) |
-| What profit for this company? | linear regression | half of the answers less than 6 % away, but only 10 test cases |
+| Question | Data | On cases never seen | Simple answer |
+|---|---|---|---|
+| What is this home worth in France? | DVF, tax office, sales of 2024-2025 | half within 18 % | 19 % (area × usual price of the town) |
+| How much electricity will France use in a day? | RTE and ODRÉ, daily, 2016 to October 2026 | 3.0 % off on average | 6.2 % (same weekday last year) |
+| Does this job pay more than €2,500 net a month? | INSEE, pay records of 2023 | right 81 times out of 100 | 56 (always “no”), 77 (job family only) |
+| How many people will take the plane in France? | Eurostat, monthly, 2002 to April 2026 | 4.6 % off on 24 months | 4.9 % (repeat the last year) |
+| Is this message a scam or spam? | UCI SMS Spam, messages of the 2000s | right 99 times out of 100 | 87 |
+| Can a computer read your handwriting? | MNIST, 1990s | right 98 times out of 100 | 11 |
+| Would this passenger have survived the Titanic? | Passenger list of 1912 | right 80 times out of 100 | 61 |
+| What is in this photo? | CIFAR-10, 2009 | right 69 times out of 100 | 10 |
+| Which kind of bean is this? | UCI Dry Bean, 2020 | right 92 times out of 100 | 26 |
+
+The answer follows each change you make. An impossible answer (40 m² with 12 rooms, −5 °C in August, a farm worker in a bank) gets an explanation and no prediction. COVID months are hidden from the flight model: without that, its error is 21.7 %. On the last 12 months alone, repeating the year before is better than the model (1.6 % against 1.9 %).
+
+Each table model can also answer a whole CSV. It needs its own columns: the page lists them, helps to match other names, and sends a file about something else to the advanced mode.
 
 **Unemployment** is shown as an experiment, not as a live prediction. The ten indicators helped on 2005-2018 (up to 23 % less error, 6 months ahead) but not on the final test from 2019 (no clear gain over "no change").
 
@@ -98,27 +103,29 @@ notebooks ──train──> api/models ──tools/export_models.py──> web/
 
 ## Run it on your computer
 
-Full guide: **[INSTALL.md](INSTALL.md)**. Python 3.10 to 3.13.
+Full guide: **[docs/INSTALL.md](docs/INSTALL.md)**. Python 3.10 to 3.13.
 
-- **Website:** double-click `run.bat` (Windows) or run `./run.sh` (macOS, Linux). Nothing to install, but the page needs internet for its libraries.
-- **Notebooks:** `run.bat notebooks` or `./run.sh notebooks` (about 3 GB of libraries)
-- **Optional API:** `run.bat api` or `./run.sh api`, then http://localhost:8000/docs
+- **Website:** double-click `scripts\run.bat` (Windows) or run `scripts/run.sh` (macOS, Linux). Nothing to install, but the page needs internet for its libraries.
+- **Notebooks:** `scripts\run.bat notebooks` or `scripts/run.sh notebooks` (about 3 GB of libraries)
+- **Optional API:** `scripts\run.bat api` or `scripts/run.sh api`, then http://localhost:8000/docs
 - **Tests:** `pip install pytest httpx`, then `python -m pytest tests`
 
 ## Structure
 
 ```
-notebooks/   22 notebooks, saved with their results
-data/        small datasets, sources and licences
-web/         the website: app.js (simple mode), predict.js, lab/ (advanced mode), models/, demo/
+notebooks/   23 notebooks, saved with their results
+docs/        installation guide, screenshots
+scripts/     run.sh and run.bat
+data/        small datasets; sources, periods and licences in SOURCES.md
+web/         the website: app.js (simple mode), predict.js, lab/ (advanced mode), models/, demo/, samples/
 api/         optional FastAPI service, and the trained models
-tools/       scripts that build the notebooks, export the models, make the sample files
-tests/       tests of the advanced engine and of the API
+tools/       scripts that download the official data, build the notebooks, export the models
+tests/       tests of the advanced engine, of the impossible answers and of the API
 ```
 
 ## Free hosting
 
-Any static host works. On Vercel: import the repository, set *Root Directory* to `web` and the framework to *Other*. There is no server to pay for or to wake up.
+GitHub Pages serves the `web/` folder (`.github/workflows`). Any static host works. There is no server to pay for or to wake up.
 
 ## Keywords
 
@@ -134,4 +141,4 @@ Youssouf SAOULI.
 
 ## License
 
-[MIT](LICENSE). Datasets belong to their original authors (Kaggle Titanic, UCI Dry Bean — Koklu & Ozkan 2020, UCI Adult, Box & Jenkins Air Passengers, Tableau Sample Superstore, MNIST, CIFAR-10).
+[MIT](LICENSE). Data: DGFiP / Etalab, INSEE, RTE and ODRÉ (*Licence Ouverte 2.0*), Eurostat, UCI and others. Every source is in [data/SOURCES.md](data/SOURCES.md).

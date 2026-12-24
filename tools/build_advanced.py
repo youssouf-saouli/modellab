@@ -120,18 +120,8 @@ def report(m, Xt):
 best_name = board.index[0]; best = models[best_name].fit(X_tr, y_tr); base = models["Baseline (mean)"].fit(X_tr, y_tr)
 print("chosen by CV:", best_name); print(pd.DataFrame({"baseline": report(base, X_te), best_name: report(best, X_te)}).round(3))
 p = best.predict(X_te); plt.scatter(y_te, p, s=6); plt.plot([y.min(), y.max()], [y.min(), y.max()], "r--"); plt.xlabel("real"); plt.ylabel("predicted"); plt.show()"""),
-(M, "### A compact version for the web app\nNobody wants to fill in 80 fields. This version uses ten inputs; the gap with the full model is the price of a simple form."),
-(C, """import joblib
-APP = ["Overall Qual", "Gr Liv Area", "Total Bsmt SF", "Garage Cars", "Full Bath", "Year Built", "Year Remod/Add", "Lot Area", "Fireplaces", "Neighborhood"]
-pre_app = ColumnTransformer([("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), APP[:-1]),
-                             ("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=10, sparse_output=False), APP[-1:])])
-app_cands = {"Ridge": Ridge(10), "HistGradientBoosting": HistGradientBoostingRegressor(max_iter=250, learning_rate=.05, max_leaf_nodes=15, random_state=42)}
-app_cands = {n: TransformedTargetRegressor(Pipeline([("pre", pre_app), ("reg", e)]), func=np.log1p, inverse_func=np.expm1) for n, e in app_cands.items()}
-cvs = {n: -cross_validate(m, X_tr[APP], y_tr, cv=cv, scoring="neg_root_mean_squared_error")["test_score"].mean() for n, m in app_cands.items()}
-print({k: round(v) for k, v in cvs.items()}); win = min(cvs, key=cvs.get); app = app_cands[win].fit(X_tr[APP], y_tr)
-metrics = {"model": win, **report(app, X_te[APP]), "baseline_RMSE": report(base, X_te)["RMSE"]}
-joblib.dump(app, MODELS / "ames_prices.joblib", compress=3); save_metrics("ames_prices", metrics)"""),
-(C, DEMO + """save_demo("ames_prices", demo_values(y_te, app.predict(X_te[APP]), "$"))"""),
+(M, "This town is far away and these sales are old (2006-2010). The dataset stays here because its 80 columns are perfect to practise. For a model that prices homes in France today, see [notebook 23](23_home_prices_france.ipynb)."),
+(C, """save_metrics("ames_prices", {"model": best_name, **report(best, X_te), "baseline_RMSE": report(base, X_te)["RMSE"], "baseline_R2": report(base, X_te)["R2"]})"""),
 (M, """## 6. Adapt it to your data
 - [ ] Set the test set aside before looking at outliers, medians or correlations.
 - [ ] Skewed positive target (prices, salaries)? Wrap the model in `TransformedTargetRegressor(log1p, expm1)`.
@@ -619,4 +609,55 @@ m = q("SELECT SUBSTR(order_date,1,7) AS month, SUM(sales) AS sales FROM lines WH
 - [ ] `WHERE` filters rows, `HAVING` filters groups.
 - [ ] Use CTEs (`WITH`) to name each step instead of nesting queries.
 - [ ] Pass user values as parameters, never inside the query text."""),
+])
+
+
+# ---------------------------------------------------------------- 23
+build("23_home_prices_france.ipynb", "Home Prices in France — a model with five questions",
+      "Real sales of 2024 and 2025: what one clean sale is, how to use a town without leaking the answer, and what a price model cannot see.", [
+(M, "## 1. Problem\nA visitor gives a town, a kind of home, its area, its rooms and its land. What did such a home sell for in France in 2025? A number → **regression**."),
+(M, "## 2. Data\nThe French tax office publishes every home sale (*Demandes de valeurs foncières*, DVF; version with town codes by Etalab, *Licence Ouverte 2.0*). `tools/get_data.py` keeps the 2024 and 2025 sales, then:\n\n- keeps a sale only if it holds **exactly one home and no shop**: otherwise the price is the price of several things;\n- removes odd rows (under €500 or above €20,000 per m², under 7 or above 100 m² per room, land above 2 hectares): about 4 %;\n- keeps the 4,547 towns with at least 50 such sales. They hold 78 % of the sales.\n\nAlsace, Moselle and Mayotte are not in DVF. The two files here: a random sample of 100,000 sales of 2025, and one row per town with the usual price per m² **in 2024**. No address and no name."),
+(C, """import pandas as pd, numpy as np, matplotlib.pyplot as plt
+s = pd.read_csv(data_path("data/home_sales_france_2025.csv.gz"), dtype={"code_commune": str}); towns = pd.read_csv(data_path("data/home_towns_france.csv"), dtype={"code_commune": str, "department": str}).set_index("code_commune")
+print(s.shape, len(towns), "towns"); print(s.groupby("kind").price.describe().round()); s.head()"""),
+(M, "## 3. Preparation — a town is not a number\n4,547 towns would make 4,547 columns. Instead we replace the town by *what a square metre usually costs there*. If we computed that on the same sales we learn from, each sale would help to predict itself: a **leak**. So the level comes from **2024**, and the model learns from **2025**. Towns with few sales are pulled towards their department."),
+(C, """s["town_price"] = np.where(s.kind == "flat", s.code_commune.map(towns.flat), s.code_commune.map(towns.house)); s["is_house"] = (s.kind == "house").astype(int)
+F = ["town_price", "is_house", "living_area", "rooms", "land_area"]; train, test = s[s.month < "2025-10"], s[s.month >= "2025-10"]; print(len(train), "sales from January to September,", len(test), "from October to December (test)")
+fig, ax = plt.subplots(1, 2, figsize=(12, 4)); s.sample(4000, random_state=0).plot.scatter("living_area", "price", s=4, ax=ax[0]); s.sample(4000, random_state=0).plot.scatter("town_price", "price", s=4, ax=ax[1]); plt.show()"""),
+(M, "## 4. Model\nThe simple answer to beat is what anyone would do: **area × usual price per m² of the town**. We also force common sense on the trees: with everything else equal, a larger area, more land or a dearer town never lowers the price (*monotonic constraints*)."),
+(C, """from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold, cross_val_predict
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+def off(p, real): return np.abs(np.asarray(p) - real.values) / real.values
+def score(p, real): e = off(p, real); return {"half within": np.median(e), "8 of 10 within": np.quantile(e, .8), "MAE": float(np.abs(p - real.values).mean())}
+def trees(leaves, sense=True):
+    reg = HistGradientBoostingRegressor(max_iter=150, learning_rate=.08, max_leaf_nodes=leaves, monotonic_cst=[1, 0, 1, 0, 1] if sense else None, random_state=0)
+    return TransformedTargetRegressor(Pipeline([("pre", ColumnTransformer([("num", StandardScaler(), F)])), ("reg", reg)]), func=np.log1p, inverse_func=np.expm1)
+def line(d): return np.c_[np.log(d.town_price), d.is_house, np.log(d.living_area), d.rooms, np.log1p(d.land_area)]
+cv = KFold(5, shuffle=True, random_state=0); rows = {"area x town price": score(train.town_price * train.living_area, train.price), "linear on logs": score(np.exp(cross_val_predict(LinearRegression(), line(train), np.log(train.price), cv=cv)), train.price)}
+for leaves in (15, 31): rows[f"boosting, {leaves} leaves"] = score(cross_val_predict(trees(leaves), train[F], train.price, cv=cv), train.price)
+rows["boosting, 15 leaves, no common sense"] = score(cross_val_predict(trees(15, False), train[F], train.price, cv=cv), train.price); print(pd.DataFrame(rows).T.round(3).to_string())"""),
+(M, "15 or 31 leaves give nearly the same error, so we keep the smaller model. Common sense costs almost nothing in precision, and it avoids absurd answers on the site."),
+(C, """model = trees(15).fit(train[F], train.price); p = model.predict(test[F]); simple = test.town_price * test.living_area
+from sklearn.metrics import r2_score
+print(pd.DataFrame({"area x town price": score(simple, test.price), "model": score(p, test.price)}).round(3))
+metrics = {"median_error_pct": 100 * float(np.median(off(p, test.price))), "MAE": float(np.abs(p - test.price).mean()), "R2_log": r2_score(np.log(test.price), np.log(p)), "baseline_median_error_pct": 100 * float(np.median(off(simple, test.price))), "baseline_MAE": float(np.abs(simple - test.price).mean())}; print(metrics)"""),
+(M, "## 5. Evaluation — where is it wrong?"),
+(C, """t = test.assign(error=off(p, test.price), too_high=p > test.price); t["price band"] = pd.qcut(t.price, 5).map(lambda i: f"{i.left/1000:.0f}-{i.right/1000:.0f} k")
+print(t.groupby("kind").error.median().round(3)); print(t.groupby("price band", observed=True).agg(half_within=("error", "median"), too_high=("too_high", "mean")).round(2))
+plt.scatter(test.price, p, s=3, alpha=.3); plt.plot([0, 1e6], [0, 1e6], "r--"); plt.xlim(0, 1e6); plt.ylim(0, 1e6); plt.xlabel("real"); plt.ylabel("predicted"); plt.show()"""),
+(M, "**Reading the result.** Half of the answers are within about 18 % of the real price. The simple rule reaches about 19 %, so the model adds *little*. The reason is not the algorithm: the tax file does not say whether the home is new or in ruins, the floor, the view, the street or the energy grade. The cheapest homes are priced too high, because the model cannot see that they need work. More trees will not fix that. Better columns would."),
+(C, """import joblib
+joblib.dump(model, MODELS / "home_prices.joblib", compress=3); save_metrics("home_prices", metrics)"""),
+(C, DEMO + """save_demo("home_prices", demo_values(test.price, p, "€", base=simple))"""),
+(M, """## 6. Adapt it to your data
+- [ ] Define what one clean row is before any model. Here: one sale = one home.
+- [ ] A category with thousands of values? Replace it by a number computed on **earlier** rows, never on the same ones.
+- [ ] Few rows in a category? Pull its value towards a larger group.
+- [ ] Known directions (larger = dearer)? Use `monotonic_cst`.
+- [ ] Compare with the rule a professional would use, not only with the average.
+- [ ] Small gain? List what the data does not contain before you tune anything."""),
 ])

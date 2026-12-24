@@ -1,9 +1,4 @@
 {
-  "startups_linreg": {
-    "MAE": 6961.4778,
-    "RMSE": 9055.9573,
-    "R2": 0.8987
-  },
   "titanic_logreg": {
     "accuracy": 0.8045,
     "F1": 0.7244,
@@ -14,12 +9,6 @@
     "accuracy": 0.921,
     "F1_macro": 0.9328
   },
-  "adult_income_gb": {
-    "accuracy": 0.8745,
-    "F1": 0.7415,
-    "ROC_AUC": 0.9316,
-    "threshold": 0.4133
-  },
   "mnist_mlp": {
     "accuracy": 0.9808,
     "F1_macro": 0.9807
@@ -29,11 +18,6 @@
     "F1_macro": 0.6761,
     "train_images": 25000.0
   },
-  "airpassengers_sarima": {
-    "MAE": 36.3033,
-    "MAPE_pct": 7.8307,
-    "naive_MAPE_pct": 15.5234
-  },
   "unemployment_fr_arima": {
     "MAE": 0.3285,
     "naive_MAE": 0.3303,
@@ -42,12 +26,13 @@
     "gap_final_pct": -0.5598
   },
   "ames_prices": {
-    "model": "HistGradientBoosting",
-    "MAE": 14981.1995,
-    "RMSE": 22794.3122,
-    "R2": 0.9269,
-    "MAPE_pct": 8.3831,
-    "baseline_RMSE": 84376.6606
+    "model": "Ridge",
+    "MAE": 11611.8522,
+    "RMSE": 17776.5695,
+    "R2": 0.9556,
+    "MAPE_pct": 6.4923,
+    "baseline_RMSE": 84376.6606,
+    "baseline_R2": -0.0014
   },
   "har_multiclass": {
     "model": "Multinomial LogReg",
@@ -105,5 +90,36 @@
     "model": "CNN 1D",
     "accuracy": 0.7912,
     "tfidf_baseline_accuracy": 0.8141
+  },
+  "flights_sarima": {
+    "MAE": 0.6302,
+    "MAPE_pct": 4.5541,
+    "naive_MAPE_pct": 4.8795,
+    "no_covid_care_MAPE_pct": 21.6779,
+    "last12_MAPE_pct": 1.8994,
+    "last12_naive_MAPE_pct": 1.6214
+  },
+  "home_prices": {
+    "median_error_pct": 18.2502,
+    "MAE": 61678.7023,
+    "R2_log": 0.7698,
+    "baseline_median_error_pct": 18.966,
+    "baseline_MAE": 63580.7383
+  },
+  "electricity": {
+    "MAE": 36.6753,
+    "RMSE": 47.9775,
+    "R2": 0.9498,
+    "MAPE_pct": 2.9682,
+    "baseline_MAE": 80.5958,
+    "baseline_MAPE_pct": 6.1925
+  },
+  "job_pay": {
+    "accuracy": 0.8064,
+    "F1": 0.7629,
+    "ROC_AUC": 0.8788,
+    "threshold": 0.54,
+    "baseline_accuracy": 0.5623,
+    "job_only_accuracy": 0.7658
   }
 }

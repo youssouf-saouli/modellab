@@ -1,0 +1,61 @@
+town,kind,living_area,rooms,land_area,price
+Plaisir (78),house,93,4,0,340000
+Tourcoing (59),flat,66,4,0,93000
+Montrevault-sur-Èvre (49),house,107,4,93,65000
+Fréjus (83),house,120,4,1163,258010
+Quimper (29),house,106,4,188,185000
+Saint-Ouen-l'Aumône (95),flat,28,1,0,120000
+La Bernerie-en-Retz (44),house,60,2,136,250000
+Doubs (25),flat,93,4,0,310000
+Angers (49),house,102,4,508,375000
+Aubervilliers (93),flat,18,1,0,83000
+Mouguerre (64),house,87,4,637,425900
+Aime-la-Plagne (73),flat,138,4,0,115000
+Draguignan (83),house,120,4,677,475400
+Lyon 7e Arrondissement (69),flat,69,3,0,345000
+Saint-Sébastien-sur-Loire (44),house,82,4,0,325000
+Rennes (35),flat,78,4,0,208000
+Athis-Mons (91),flat,103,4,0,380000
+Questembert (56),house,124,4,969,230000
+Mouvaux (59),flat,43,2,0,173000
+Guilherand-Granges (07),house,81,5,600,235000
+Parthenay (79),flat,71,3,0,79460
+Vernouillet (28),house,96,5,398,170000
+Blanquefort (33),house,105,4,239,178000
+Cannes (06),flat,81,3,0,470000
+Tain-l'Hermitage (26),house,44,3,30,130000
+Chambéry (73),flat,36,1,0,112750
+Halluin (59),house,150,6,223,279100
+Saint-Ouen-sur-Seine (93),flat,102,4,0,916700
+Thollon-les-Mémises (74),flat,26,2,0,115000
+Foulayronnes (47),house,105,5,0,154000
+Vincennes (94),flat,59,3,0,475000
+Saint François Longchamp (73),flat,36,1,0,73700
+Poggio-Mezzana (2B),flat,46,3,0,123500
+Saint-Aigulin (17),house,55,3,1018,75000
+Montrouge (92),flat,19,1,0,172000
+Dunkerque (59),flat,50,3,0,158000
+Maurepas (78),house,102,5,141,289220
+Paris 14e Arrondissement (75),flat,50,3,0,640000
+Paris 7e Arrondissement (75),flat,240,6,0,4173440
+Cahors (46),flat,62,3,0,120000
+Ville-la-Grand (74),flat,68,3,0,205000
+Saint-Maur-des-Fossés (94),house,175,6,626,1090000
+Les Pennes-Mirabeau (13),house,124,4,1527,475000
+Les Sables-d'Olonne (85),flat,20,1,0,95000
+Vallauris (06),house,100,3,885,1500000
+Caux (34),house,128,5,1047,552100
+Challans (85),house,100,3,6740,1227625
+Biarritz (64),flat,66,3,0,456000
+Lauris (84),house,58,3,0,175000
+Migné-Auxances (86),house,71,4,575,152000
+Uvernet-Fours (04),flat,22,1,0,61500
+Toulouse (31),flat,49,2,0,229900
+Samer (62),house,82,5,436,188330
+Le Grand-Bornand (74),flat,25,1,0,150000
+Bourg-lès-Valence (26),house,130,4,580,233700
+Pont-à-Marcq (59),flat,76,3,0,208000
+Montpellier (34),flat,72,3,0,84000
+Ruelle-sur-Touvre (16),house,68,4,0,136500
+Dreux (28),house,25,2,722,125000
+Marseille 3e Arrondissement (13),flat,59,3,0,129000

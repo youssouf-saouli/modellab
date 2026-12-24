@@ -84,3 +84,39 @@ def test_numbers_in_all_forms():
 def test_strange_names_are_safe():
     df = pd.DataFrame({'a"b\'; import os #': range(80), "=cmd()": ["=1+1", "ok"] * 40, "the {target}": np.arange(80) * 2.0 + np.random.default_rng(0).normal(size=80) * 9}); lab = engine.Lab(); lab.load(df.to_csv(index=False).encode(), "../../x'.csv")
     i = lab.inspect("the {target}"); lab.train("the {target}", "regression", "linear", i["drop"]); nb = lab.notebook(); [ast.parse(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]; assert "'=1+1" in lab.predictions()
+
+
+# ---------------------------------------------------------------- files the engine was not written for
+DATA = ROOT / "data"
+
+
+def look(raw, target, task=None):
+    lab = engine.Lab(); info = lab.load(raw, "x.csv"); i = lab.inspect(target, task); return lab, info, i
+
+
+def test_unseen_biology_table():
+    lab, info, i = look((DATA / "penguins.csv").read_bytes(), "species")
+    r = lab.train("species", i["task"], "forest", i["drop"], i["date"]); assert r["test"]["accuracy"] > .9
+
+
+def test_unseen_sales_export_ids_and_codes_are_left_out():
+    _, info, i = look((DATA / "superstore.csv").read_bytes(), "Profit"); assert info["suggested"] == "Profit"
+    assert set(i["drop"]) == {"Row ID", "Order ID", "Customer ID", "Product ID", "Postal Code", "Country"} and not i["in_time"]
+
+
+def test_unseen_hourly_table_columns_that_add_up_to_the_answer():
+    import gzip
+    _, _, i = look(gzip.open(DATA / "bike_sharing_hour.csv.gz").read(), "cnt")
+    assert {"code": "leak_sum", "names": ["casual", "registered"]} in i["issues"] and {"casual", "registered"} <= set(i["drop"]) and i["in_time"]
+
+
+def test_unseen_monthly_table_is_checked_on_the_future():
+    lab, _, i = look((DATA / "unemployment_drivers_france.csv").read_bytes(), "unemployment_rate"); assert i["in_time"] and "forecast" in i["possible"]
+    mixed = lab.train("unemployment_rate", "regression", "forest", i["drop"], i["date"]); ordered = lab.train("unemployment_rate", "regression", "forest", i["drop"], i["date"], in_time=True)
+    assert ordered["test"]["error"] > 3 * mixed["test"]["error"]     # mixing past and future rows flatters the score
+
+
+def test_unseen_french_export():
+    lines = ["Date de relevé;Région;Température moyenne;Code postal;Relevé"] + [f"{1 + d % 28:02d}/{1 + d // 28 % 12:02d}/2024;{r};{str(round(8 + 9 * np.sin(d / 50) + b, 1)).replace('.', ',')};{29000 + d % 40};{'oui' if b else 'non'}" for d in range(300) for b, r in enumerate(["Bretagne", "Corse"])]
+    lab, info, i = look("\n".join(lines).encode("cp1252"), "Température moyenne"); kinds = {c["name"]: c["kind"] for c in info["columns"]}
+    assert kinds == {"Date de relevé": "date", "Région": "category", "Température moyenne": "number", "Code postal": "code", "Relevé": "category"} and i["task"] == "regression"

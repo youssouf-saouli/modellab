@@ -56,10 +56,42 @@ const Predict = (() => {
     const i = m.threshold != null ? (p[1] >= m.threshold ? 1 : 0) : p.indexOf(Math.max(...p)), n = m.classes.map((c) => (m.labels || {})[c] || c);
     return { prediction: n[i], probabilities: Object.fromEntries(n.map((c, j) => [c, p[j]])), threshold: m.threshold };
   }
-  function row(m, r) {
-    if (m.derived) r = { ...r, capital_net: Number(r.capital_gain || 0) - Number(r.capital_loss || 0) };
-    const missing = m.columns.map((c) => c.name).filter((c) => !(c in r)); if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}`);
-    const p = run(m, features(m, r)); return m.classes ? label(m, p) : { prediction: p };
+  /* ---- impossible answers are refused, then the calculated columns are added (same as api/prepare.py) ---- */
+  const plain = (t) => String(t).normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const num = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v)), empty = (v) => v == null || String(v).trim() === "" || Number.isNaN(v);
+  const names = new WeakMap();
+  function findTown(m, v) {
+    if (!names.has(m.towns)) { const n = {}; for (const [code, t] of Object.entries(m.towns)) { n[plain(`${t[0]} ${t[1]}`)] = code; const k = plain(t[0]); n[k] = k in n && n[k] !== code ? null : code; } names.set(m.towns, n); }
+    v = String(v).trim(); return v.toUpperCase() in m.towns ? v.toUpperCase() : names.get(m.towns)[plain(v)] || null;
+  }
+  const option = (f, v) => { const x = num(v), s = plain(v); let o = f.options.find((o) => String(o) === String(v) || (x != null && num(o) === x)); return o !== undefined ? o : f.options.find((o) => s && plain(o) === s); };
+  const off = (f, r) => Object.entries(f.only_if || {}).some(([k, v]) => String(r[k]) !== v);
+  function problems(spec, m, r) {
+    const out = [], F = Object.fromEntries(spec.features.map((f) => [f.name, f])), key = (n) => String(option(F[n], r[n]));
+    for (const f of spec.features) {
+      const x = f.name, v = r[x]; if (off(f, r)) continue;
+      if (empty(v)) { if (!(spec.optional || []).includes(x)) out.push({ code: "empty", x }); }
+      else if (f.type === "number") { const n = num(v); if (n == null) out.push({ code: "not_number", x }); else if ((f.min != null && n < f.min) || (f.max != null && n > f.max)) out.push({ code: "range", x, min: f.min, max: f.max }); }
+      else if (f.type === "town") { if (!findTown(m, v)) out.push({ code: "town", x }); } else if (option(f, v) === undefined) out.push({ code: "option", x });
+    }
+    if (out.length) return out;
+    for (const q of spec.rules || []) {
+      if (q.code === "per") { const k = num(r[q.a]) / num(r[q.b]); if (k < q.min || k > q.max) out.push({ code: "per", a: q.a, b: q.b, min: q.min, max: q.max }); }
+      else if (q.code === "not_less") { if (num(r[q.a]) < num(r[q.b])) out.push({ code: "not_less", a: q.a, b: q.b }); }
+      else if (q.code === "range_by") { const [lo, hi] = q.ranges[key(q.by)], v = num(r[q.x]) ?? 0; if (v < lo || v > hi) out.push({ code: "range_by", x: q.x, by: q.by, min: lo, max: hi }); }
+      else if (q.code === "pairs" && !q.allowed[key(q.by)].includes(key(q.x))) out.push({ code: "pairs", x: q.x, by: q.by });
+    }
+    return out;
+  }
+  function ready(spec, m, row) {
+    const r = {}; for (const f of spec.features) { const v = row[f.name]; r[f.name] = off(f, row) ? 0 : empty(v) ? null : f.type === "number" ? num(v) : f.type === "town" ? findTown(m, v) : option(f, v); }
+    for (const d of spec.derive || []) r[d.name] = d.town ? m.towns[r[d.town]][r[d.by] === "house" ? 2 : 3] : d.equals ? +(r[d.from] === d.equals) : d.below != null ? Math.max(0, d.below - r[d.from]) : Math.max(0, r[d.from] - d.above);
+    return r;
+  }
+  /* refuses (throws) when a rule is broken: no caller can get a prediction from an impossible row */
+  function row(m, spec, r) {
+    const bad = problems(spec, m, r); if (bad.length) { const e = new Error("impossible"); e.problems = bad; throw e; }
+    const p = run(m, features(m, ready(spec, m, r))); return m.classes ? label(m, p) : { prediction: p };
   }
 
   let session = {};
@@ -87,6 +119,6 @@ const Predict = (() => {
     return { prediction: spec.classes[i], probabilities: Object.fromEntries(spec.classes.map((k, j) => [k, p[j]])) };
   }
   const text = (m, s) => { const p = sigmoid(grams(m, s)); return label(m, [1 - p, p]); };
-  return { load, row, text, image, one: async (id, r) => row(await load(id), r), message: async (id, s) => text(await load(id), s) };
+  return { load, row, problems, plain, findTown, text, image, one: async (spec, r) => row(await load(spec.id), spec, r), message: async (id, s) => text(await load(id), s) };
 })();
 if (typeof module !== "undefined") module.exports = Predict;

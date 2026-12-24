@@ -39,4 +39,11 @@ def test_images_without_tensorflow():
 def test_text_and_forecast():
     r = api.post("/api/text/sms_spam", json={"text": "WINNER! Claim your free prize now, call 09061701461"}).json()
     assert r["prediction"] == MODELS["sms_spam"]["labels"]["1"]
-    assert len(api.get("/api/forecast/airpassengers_sarima?months=12").json()["forecast"]["values"]) == 12
+    assert len(api.get("/api/forecast/flights_sarima?months=12").json()["forecast"]["values"]) == 12
+
+
+def test_a_file_with_an_impossible_row():
+    csv = "town,kind,living_area,rooms,land_area,price\nNantes (44),flat,65,3,0,230000\nNantes (44),flat,20,9,0,90000\n"
+    r = api.post("/api/evaluate/home_prices", files={"file": ("f.csv", csv, "text/csv")}).json()
+    assert r["n_rows"] == 2 and r["impossible_rows"] == 1 and r["preview"][1]["prediction"] is None and r["metrics"]["MAE"] > 0
+    assert api.post("/api/evaluate/home_prices", files={"file": ("f.csv", "a,b\n1,2\n", "text/csv")}).status_code == 422

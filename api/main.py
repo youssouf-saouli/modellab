@@ -23,6 +23,7 @@ from PIL import Image, ImageFilter, ImageOps
 from pydantic import BaseModel, Field
 from sklearn import metrics as skm
 
+from .prepare import problems, ready
 from .schema import LIBRARY, MODELS as SCHEMA
 
 ROOT = Path(__file__).resolve().parent
@@ -67,34 +68,27 @@ def get_spec(name: str) -> dict:
 
 # ------------------------------------------------------------------ core prediction
 def predict_df(name: str, df: pd.DataFrame) -> list[dict]:
+    """One answer per row. A row with an impossible answer gets {"impossible": [...]} and no prediction."""
     spec = get_spec(name)
-    df = df.copy()
-    if name == "adult_income_gb" and "capital_net" not in df.columns:  # engineered feature (see notebook 04)
-        df["capital_net"] = pd.to_numeric(df.get("capital_gain", 0), errors="coerce") - pd.to_numeric(df.get("capital_loss", 0), errors="coerce")
-    feats = [f["name"] for f in spec["features"]] + spec.get("derived", [])
-    missing = [c for c in feats if c not in df.columns]
+    missing = [f["name"] for f in spec["features"] if f["name"] not in df.columns and not f.get("only_if")]
     if missing:
         raise HTTPException(422, f"Missing columns: {missing}")
-    X = df[feats].copy()
+    rows = df.to_dict("records"); bad = [problems(spec, r) for r in rows]
+    good = [ready(spec, r) for r, b in zip(rows, bad) if not b]
+    said = iter(answers(spec, load(name), pd.DataFrame(good)) if good else [])
+    return [{"impossible": b} if b else next(said) for b in bad]
+
+
+def answers(spec: dict, obj, X: pd.DataFrame) -> list[dict]:
     for f in spec["features"]:
-        numeric_select = f["type"] == "select" and isinstance(f["options"][0], (int, float))
-        if (f["type"] == "number" or numeric_select) and f["name"] in X:
-            X[f["name"]] = pd.to_numeric(X[f["name"]], errors="coerce")
-    obj = load(name)
-    out = []
+        if f["type"] == "select" and isinstance(f["options"][0], str) and f["name"] in X:
+            X[f["name"]] = X[f["name"]].astype(object).where(X[f["name"]].notna(), np.nan)
     if spec["task"] == "regression":
-        for p in obj.predict(X):
-            out.append({"prediction": round(float(p), 2)})
-        return out
+        return [{"prediction": round(float(p), 2)} for p in obj.predict(X)]
     model, thr = (obj["model"], obj["threshold"]) if isinstance(obj, dict) else (obj, None)
-    proba = model.predict_proba(X)
-    classes = [str(c) for c in model.classes_]
-    labels = spec.get("labels", {})
+    proba = model.predict_proba(X); classes = [str(c) for c in model.classes_]; labels = spec.get("labels", {}); out = []
     for row in proba:
-        if thr is not None:  # binary with tuned threshold
-            idx = int(row[1] >= thr)
-        else:
-            idx = int(row.argmax())
+        idx = int(row[1] >= thr) if thr is not None else int(row.argmax())
         out.append({"prediction": labels.get(classes[idx], classes[idx]),
                     "probabilities": {labels.get(c, c): round(float(p), 4) for c, p in zip(classes, row)}})
     return out
@@ -138,24 +132,24 @@ async def evaluate(name: str, file: UploadFile = File(...)):
         raise HTTPException(422, f"Could not read CSV: {e}")
     df = df.head(5000)
     res = predict_df(name, df)
-    preds = [r["prediction"] for r in res]
+    ok = np.array(["prediction" in r for r in res]); preds = [r.get("prediction") for r in res]
     target, scores = spec.get("target"), {}
-    if target and target in df.columns:
-        y = df[target]
+    if target and target in df.columns and ok.any():
+        y = df[target][ok]; preds_ok = [p for p in preds if p is not None]
         if spec["task"] == "regression":
-            yp = np.array(preds, dtype=float)
+            yp = np.array(preds_ok, dtype=float)
             scores = {"MAE": skm.mean_absolute_error(y, yp), "RMSE": skm.mean_squared_error(y, yp) ** 0.5, "R2": skm.r2_score(y, yp)}
         else:
             ymap = spec.get("target_map")
             y_true = y.astype(str).map(lambda v: (ymap or {}).get(v, spec.get("labels", {}).get(v, v)))
-            scores = {"accuracy": skm.accuracy_score(y_true, preds),
-                      "F1_macro": skm.f1_score(y_true, preds, average="macro")}
-            labs = sorted(set(y_true) | set(preds))
-            scores["confusion"] = {"labels": labs, "matrix": skm.confusion_matrix(y_true, preds, labels=labs).tolist()}
-        scores = {k: (round(float(v), 4) if not isinstance(v, dict) else v) for k, v in scores.items()}
+            scores = {"accuracy": skm.accuracy_score(y_true, preds_ok),
+                      "F1_macro": skm.f1_score(y_true, preds_ok, average="macro")}
+            labs = sorted(set(y_true) | set(preds_ok))
+            scores["confusion"] = {"labels": labs, "matrix": skm.confusion_matrix(y_true, preds_ok, labels=labs).tolist()}
+        scores = {k: (round(float(v), 4) if not isinstance(v, dict) else v) for k, v in scores.items() if isinstance(v, dict) or np.isfinite(v)}   # one single row has no R2
     preview = df.head(200).copy()
     preview.insert(0, "prediction", preds[:200])
-    return {"model": name, "n_rows": len(df), "metrics": scores,
+    return {"model": name, "n_rows": len(df), "impossible_rows": int((~ok).sum()), "metrics": scores,
             "preview": json.loads(preview.to_json(orient="records"))}
 
 
@@ -227,21 +221,23 @@ def text(name: str, body: Text):
 
 
 @app.get("/api/forecast/{name}")
-def forecast(name: str, months: int = 24):
+def forecast(name: str, months: int = 12):
     spec = get_spec(name)
     if spec["task"] != "forecast":
         raise HTTPException(400, "Not a forecasting model.")
-    months = max(1, min(months, 60))
+    return {"model": name, **forecast_months(load(name), max(1, min(months, 24)))}
+
+
+def forecast_months(obj: dict, months: int) -> dict:
     from statsmodels.tsa.statespace.sarimax import SARIMAX
-    obj = load(name)
-    hist = obj["history"]
-    res = SARIMAX(np.log(hist), order=obj["order"], seasonal_order=obj["seasonal_order"]).filter(obj["params"])
-    fc = res.get_forecast(months)
+    hist = obj["history"]; y = np.log(hist); y[slice(*obj["gap"])] = np.nan      # the COVID months are marked as missing
+    level = (y.index >= obj["gap"][0]).astype(float) if obj["new_level"] else None
+    res = SARIMAX(y, exog=level, order=obj["order"], seasonal_order=obj["seasonal_order"]).filter(obj["params"])
+    fc = res.get_forecast(months, exog=np.ones(months) if obj["new_level"] else None)
     mean, ci = np.exp(fc.predicted_mean), np.exp(fc.conf_int(alpha=0.05))
-    return {"model": name,
-            "history": {"dates": [d.strftime("%Y-%m") for d in hist.index], "values": hist.round(1).tolist()},
-            "forecast": {"dates": [d.strftime("%Y-%m") for d in mean.index], "values": mean.round(1).tolist(),
-                         "lower": ci.iloc[:, 0].round(1).tolist(), "upper": ci.iloc[:, 1].round(1).tolist()}}
+    return {"unit": "million passengers", "history": {"dates": [d.strftime("%Y-%m") for d in hist.index], "values": hist.round(3).tolist()},
+            "forecast": {"dates": [d.strftime("%Y-%m") for d in mean.index], "values": mean.round(3).tolist(),
+                         "lower": ci.iloc[:, 0].round(3).tolist(), "upper": ci.iloc[:, 1].round(3).tolist()}}
 
 
 # ------------------------------------------------------------------ the website, served by the same process

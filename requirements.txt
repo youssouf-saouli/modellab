@@ -1,2 +1,0 @@
-# Optional API. The website needs nothing, the notebooks need requirements-notebooks.txt.
--r api/requirements.txt

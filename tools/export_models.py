@@ -1,8 +1,8 @@
 """Turn the models trained by the notebooks into files a browser can run, and check that nothing changed.
 
-    python tools/export_models.py        needs TensorFlow (requirements-notebooks.txt) for the two image networks
+    python tools/export_models.py        needs TensorFlow (notebooks/requirements.txt) for the two image networks
 
-Writes web/models/: one JSON per table or text model, two ONNX networks, the 60-month forecast, and site.json (texts and scores).
+Writes web/models/: one JSON per table or text model, two ONNX networks, the 24-month forecast, site.json (texts and scores), and the example files of web/samples/.
 """
 import json
 import os
@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
+from api.main import forecast_months  # noqa: E402
+from api.prepare import problems, ready, towns  # noqa: E402
 from api.schema import LIBRARY, MODELS  # noqa: E402
 
 SRC, OUT = ROOT / "api/models", ROOT / "web/models"; OUT.mkdir(exist_ok=True)
@@ -59,14 +61,22 @@ def tables():
         else:
             pre, est = pipe[0], pipe[-1]
             cols = columns(pre) if hasattr(pre, "transformers_") else [{"name": f["name"], "kind": "number", "fill": 0, "mean": float(m), "scale": float(s)} for f, m, s in zip(spec["features"], pre.mean_, pre.scale_)]
-            o = {"columns": cols, **model(est), **({"log": True} if log else {}), **({"derived": True} if spec.get("derived") else {})}
+            o = {"columns": cols, **model(est), **({"log": True} if log else {}), **({"towns": {k: [r["town"], r["department"], int(float(r["house"])), int(float(r["flat"]))] for k, r in towns()[0].items()}} if spec.get("derive", [{}])[0].get("town") else {})}
         o.update({k: spec[k] for k in ("labels",) if k in spec}); o.update({"threshold": thr} if thr is not None else {}); print(f"{name:22s} {save(name, o) / 1000:8.0f} kB")
 
 
 def forecast():
-    from statsmodels.tsa.statespace.sarimax import SARIMAX
-    o = joblib.load(SRC / "airpassengers_sarima.joblib"); h = o["history"]; f = SARIMAX(np.log(h), order=o["order"], seasonal_order=o["seasonal_order"]).filter(o["params"]).get_forecast(60); m, ci = np.exp(f.predicted_mean), np.exp(f.conf_int()); d = lambda i: [x.strftime("%Y-%m") for x in i]
-    save("airpassengers_sarima", {"history": {"dates": d(h.index), "values": h.round(1).tolist()}, "forecast": {"dates": d(m.index), "values": m.round(1).tolist(), "lower": ci.iloc[:, 0].round(1).tolist(), "upper": ci.iloc[:, 1].round(1).tolist()}})
+    d = forecast_months(joblib.load(SRC / "flights_sarima.joblib"), 24); h = d["history"]; h["dates"], h["values"] = h["dates"][-124:], h["values"][-124:]; save("flights_sarima", d)
+
+
+def samples():
+    """Filled example files: rows the models never learned from, with the real answer in the last column."""
+    out = ROOT / "web/samples"; rows = {}; name = towns()[0]
+    e = pd.read_csv(ROOT / "data/electricity_france_daily.csv"); rows["electricity"] = e[e.date >= "2025-11"].sample(60, random_state=1).sort_values("date")[["date", "temperature", "month", "day", "gwh"]]
+    h = pd.read_csv(ROOT / "data/home_sales_france_2025.csv.gz", dtype={"code_commune": str}); h = h[h.month >= "2025-10"].sample(60, random_state=1); h["town"] = [f"{name[c]['town']} ({name[c]['department']})" for c in h.code_commune]; rows["home_prices"] = h[["town", "kind", "living_area", "rooms", "land_area", "price"]]
+    from sklearn.model_selection import train_test_split
+    j = pd.read_csv(ROOT / "data/jobs_france_2023.csv.gz", dtype=str); y = (j.net_pay_bracket >= "20").astype(int); t = train_test_split(j, y, test_size=.2, stratify=y, random_state=42)[1]; t = t.assign(above_2500=y[t.index]).sample(200, random_state=1); rows["job_pay"] = t[["job", "sector", "region", "size", "contract", "above_2500"]]
+    for k, d in rows.items(): d.to_csv(out / f"{k}.csv", index=False); left = sum(bool(problems(MODELS[k], r)) for r in d.to_dict("records")); print("sample", k, len(d), "rows,", left, "refused by the rules"); assert left <= 2
 
 
 def networks():
@@ -94,18 +104,21 @@ def check():
         obj = joblib.load(SRC / spec["file"]); mdl = obj["model"] if isinstance(obj, dict) else obj
         if spec["task"] == "text": rows = pd.read_csv(ROOT / "data/sms_spam.csv.gz").text.sample(400, random_state=0).tolist() + ["", "é £5 !!", "  a  b ", "x", "\u00a0nbsp\there"]; X = rows
         else:
-            rows = [{f["name"]: (rng.choice(np.array(f["options"], object)) if f["type"] == "select" else round(float(rng.uniform(f["min"] or 0, f["max"] if f["max"] else (f["default"] or 1) * 2.5)), 4 if (f["default"] or 0) < 5 else 1)) for f in spec["features"]} for _ in range(300)]
-            if name in ("titanic_logreg",): [r.update({rng.choice(["Age", "Embarked"]): None}) for r in rows[:40]]
-            X = pd.DataFrame(rows)
-            if spec.get("derived"): X["capital_net"] = X.capital_gain - X.capital_loss
+            codes = list(towns()[0]); pick = lambda f: codes[rng.integers(len(codes))] if f["type"] == "town" else rng.choice(np.array(f["options"], object)) if f["type"] == "select" else round(float(rng.uniform(f["min"] or 0, f["max"] if f["max"] else (f["default"] or 1) * 2.5)), 4 if 0 < (f["default"] or 0) < 5 else 1)
+            rows = []
+            while len(rows) < 300:                                              # random rows, without the impossible ones
+                r = {f["name"]: pick(f) for f in spec["features"]}
+                if not problems(spec, r): rows.append(r)
+            if spec.get("optional"): [r.update({rng.choice(spec["optional"]): None}) for r in rows[:40]]
+            X = pd.DataFrame([ready(spec, r) for r in rows])
             for f in spec["features"]:
                 if f["type"] == "select" and isinstance(f["options"][0], str): X[f["name"]] = X[f["name"]].astype(object).where(X[f["name"]].notna(), np.nan)
         cases[name] = json.loads(pd.Series(rows).to_json(orient="values")) if spec["task"] == "text" else json.loads(json.dumps(rows, default=lambda v: v.item())); want[name] = (mdl.predict(X) if spec["task"] == "regression" else mdl.predict_proba(X)).tolist()
-    js = "const P=require('./web/predict.js'),fs=require('fs');const c=JSON.parse(fs.readFileSync(0));const o={};for(const n in c){const m=JSON.parse(fs.readFileSync(`web/models/${n}.json`));o[n]=c[n].map(r=>{const x=typeof r==='string'?P.text(m,r):P.row(m,r);return x.probabilities?Object.values(x.probabilities):x.prediction})}console.log(JSON.stringify(o))"
+    js = "const P=require('./web/predict.js'),fs=require('fs');const c=JSON.parse(fs.readFileSync(0)),S=Object.fromEntries(JSON.parse(fs.readFileSync('web/models/site.json')).models.map(m=>[m.id,m]));const o={};for(const n in c){const m=JSON.parse(fs.readFileSync(`web/models/${n}.json`));o[n]=c[n].map(r=>{const x=typeof r==='string'?P.text(m,r):P.row(m,S[n],r);return x.probabilities?Object.values(x.probabilities):x.prediction})}console.log(JSON.stringify(o))"
     r = subprocess.run(["node", "-e", js], cwd=ROOT, input=json.dumps(cases), capture_output=True, text=True); assert r.returncode == 0, r.stderr[-1500:]; got = json.loads(r.stdout)
     for n in cases: a, b = np.array(got[n], float), np.array(want[n], float); d = np.abs(a - b) / (np.abs(b) if b.ndim == 1 else 1); print(f"{n:22s} {len(a)} rows, largest difference {d.max():.1e}{' (relative)' if b.ndim == 1 else ''}"); assert d.max() < 1e-6, n
 
 
 if __name__ == "__main__":
-    tables(); forecast(); site(); check()
+    tables(); forecast(); site(); samples(); check()
     networks() if "--no-images" not in sys.argv else None

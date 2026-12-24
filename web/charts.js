@@ -14,7 +14,7 @@ const Charts = {
     cfg.options = { maintainAspectRatio: false, animation: calm ? false : { duration: 400 }, animations: { x: { duration: 0 } }, ...cfg.options };
     const c = new Chart(el, cfg); this.live.push(c); return c;
   },
-  num(v, unit = "") { const a = Math.abs(v), s = Number(v).toLocaleString(lang, { maximumFractionDigits: a >= 100 ? 0 : a >= 1 ? 1 : 3 }); return unit ? (lang === "fr" ? `${s} ${unit}` : `${unit}${s}`) : s; },
+  num(v, unit = "") { const a = Math.abs(v), s = Number(v).toLocaleString(lang, { maximumFractionDigits: a >= 100 ? 0 : a >= 1 ? 1 : 3 }); return unit ? (lang === "fr" || !"$€".includes(unit) ? `${s} ${unit}` : `${unit}${s}`) : s; },
 
   /* real value across, predicted value up; the visitor's own prediction is a line */
   values(id, points, { unit = "", x, y, mine } = {}) {
