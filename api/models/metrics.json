@@ -1,0 +1,109 @@
+{
+  "startups_linreg": {
+    "MAE": 6961.4778,
+    "RMSE": 9055.9573,
+    "R2": 0.8987
+  },
+  "titanic_logreg": {
+    "accuracy": 0.8045,
+    "F1": 0.7244,
+    "ROC_AUC": 0.8437
+  },
+  "drybean_classifier": {
+    "model": "SVM",
+    "accuracy": 0.921,
+    "F1_macro": 0.9328
+  },
+  "adult_income_gb": {
+    "accuracy": 0.8745,
+    "F1": 0.7415,
+    "ROC_AUC": 0.9316,
+    "threshold": 0.4133
+  },
+  "mnist_mlp": {
+    "accuracy": 0.9808,
+    "F1_macro": 0.9807
+  },
+  "cifar10_cnn": {
+    "accuracy": 0.6859,
+    "F1_macro": 0.6761,
+    "train_images": 25000.0
+  },
+  "airpassengers_sarima": {
+    "MAE": 36.3033,
+    "MAPE_pct": 7.8307,
+    "naive_MAPE_pct": 15.5234
+  },
+  "unemployment_fr_arima": {
+    "MAE": 0.3285,
+    "naive_MAE": 0.3303,
+    "horizon_months": 6.0,
+    "gap_2005_2018_pct": -23.4091,
+    "gap_final_pct": -0.5598
+  },
+  "ames_prices": {
+    "model": "HistGradientBoosting",
+    "MAE": 14981.1995,
+    "RMSE": 22794.3122,
+    "R2": 0.9269,
+    "MAPE_pct": 8.3831,
+    "baseline_RMSE": 84376.6606
+  },
+  "har_multiclass": {
+    "model": "Multinomial LogReg",
+    "accuracy": 0.9501,
+    "F1_macro": 0.9505,
+    "ROC_AUC_ovr": 0.9972,
+    "baseline_accuracy": 0.1822
+  },
+  "bike_xgboost": {
+    "MAE": 43.5872,
+    "RMSE": 69.8033,
+    "R2": 0.8399,
+    "baseline_RMSE": 98.0478,
+    "baseline_R2": 0.6841
+  },
+  "sms_spam": {
+    "F1": 0.9695,
+    "precision": 0.9695,
+    "recall": 0.9695,
+    "PR_AUC": 0.9921,
+    "accuracy": 0.9923,
+    "rule_F1": 0.9053
+  },
+  "pedestrian_detection": {
+    "AP50": 0.9222,
+    "AP75": 0.8134,
+    "F1": 0.8764,
+    "baseline_AP50": 0.0114,
+    "mask_IoU": 0.7444,
+    "baseline_mask_IoU": 0.2331
+  },
+  "training_tricks": {
+    "model": "Convolution + dropout + augmentation",
+    "accuracy": 0.9777,
+    "plain_network_accuracy": 0.9207,
+    "logistic_baseline_accuracy": 0.8921,
+    "transfer_accuracy": 0.8455,
+    "scratch_accuracy": 0.691
+  },
+  "rag_qwen05": {
+    "retriever": "Hybrid (rank fusion)",
+    "hit_at_3": 0.91,
+    "answer_F1_rag": 0.535,
+    "answer_F1_no_context": 0.1041,
+    "json_all_fields_right": 0.7
+  },
+  "transformers_sentiment": {
+    "model": "A. Ready-made DistilBERT (SST-2)",
+    "accuracy": 0.9313,
+    "tfidf_baseline_accuracy": 0.8141,
+    "NER_F1": 0.4537,
+    "NER_rule_F1": 0.1169
+  },
+  "sentiment_sequence": {
+    "model": "CNN 1D",
+    "accuracy": 0.7912,
+    "tfidf_baseline_accuracy": 0.8141
+  }
+}
