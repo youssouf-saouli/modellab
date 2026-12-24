@@ -5,7 +5,7 @@ import nbformat as nbf
 
 OUT = Path(__file__).resolve().parents[1] / "notebooks"
 AUTHOR = "Youssouf SAOULI"
-REPO = "yous-ai/modellab"
+REPO = "youssouf-saouli/modellab"
 
 FR = {
     "01": "Régression linéaire simple et multiple : la consommation d'électricité de la France selon la température et le type de jour (2016-2026).",

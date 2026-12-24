@@ -230,7 +230,7 @@ print("next values:"); print(future.loc[nexts].round(3).to_string())'''
 
 TXT = {
     "en": {
-        "title": "# {file}: predicting *{target}*\n\nNotebook made with [ModelLab](https://github.com/yous-ai/modellab) from your file and your choices. It contains every step that produced the results on the page, and it runs on its own in Jupyter or Google Colab.",
+        "title": "# {file}: predicting *{target}*\n\nNotebook made with [ModelLab](https://github.com/youssouf-saouli/modellab) from your file and your choices. It contains every step that produced the results on the page, and it runs on its own in Jupyter or Google Colab.",
         "embedded": "> Your data is stored inside this notebook. Do not share the notebook if the data is private.",
         "read": "## 1. Read the file\nReal files are rarely perfect. This function finds the separator, skips title lines, and recognises numbers, dates and missing values.",
         "clean": "## 2. Clean",
@@ -245,7 +245,7 @@ TXT = {
         "plot": "## 9. Charts",
         "save": "## 10. Predictions and next step"},
     "fr": {
-        "title": "# {file} : prédire *{target}*\n\nNotebook créé avec [ModelLab](https://github.com/yous-ai/modellab) à partir de votre fichier et de vos choix. Il contient toutes les étapes qui ont donné les résultats de la page, et s'exécute seul dans Jupyter ou Google Colab.",
+        "title": "# {file} : prédire *{target}*\n\nNotebook créé avec [ModelLab](https://github.com/youssouf-saouli/modellab) à partir de votre fichier et de vos choix. Il contient toutes les étapes qui ont donné les résultats de la page, et s'exécute seul dans Jupyter ou Google Colab.",
         "embedded": "> Vos données sont enregistrées dans ce notebook. Ne le partagez pas si elles sont privées.",
         "read": "## 1. Lire le fichier\nLes vrais fichiers sont rarement parfaits. Cette fonction trouve le séparateur, saute les lignes de titre et reconnaît les nombres, les dates et les valeurs manquantes.",
         "clean": "## 2. Nettoyer",

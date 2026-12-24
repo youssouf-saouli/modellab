@@ -16,7 +16,7 @@ Follow the steps below only if you want everything on your own computer.
 ## 2. Download the project
 
 - Easiest: on the GitHub page click the green **Code** button → **Download ZIP**, then unzip it.
-- Or with Git: `git clone https://github.com/yous-ai/modellab.git`
+- Or with Git: `git clone https://github.com/youssouf-saouli/modellab.git`
 
 ## 3. Start the app
 

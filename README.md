@@ -6,7 +6,7 @@
 
 **English** · [Français](README.fr.md)
 
-> **Live demo: https://yous-ai.github.io/modellab/** — no installation needed.
+> **Live demo: https://youssouf-saouli.github.io/modellab/** — no installation needed.
 
 Made by **Youssouf SAOULI**. Three parts:
 
@@ -24,29 +24,29 @@ Every notebook follows the same template, so it doubles as a starting point for 
 
 | # | Technique | Dataset | Open |
 |---|-----------|---------|------|
-| 01 | Linear regression, on the electricity France uses | RTE, ODRÉ 2016-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/01_linear_regression.ipynb) |
-| 02 | Logistic regression (binary classification) | Titanic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/02_logistic_regression.ipynb) |
-| 03 | Classification models compared (KNN, tree, random forest, SVM, logistic) | Dry Bean (UCI) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/03_classification_models.ipynb) |
-| 04 | Model evaluation & tuning (K-fold, GridSearchCV, threshold, fairness) | INSEE pay data 2023 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/04_model_evaluation.ipynb) |
-| 05 | Neural networks — multilayer perceptron (Keras) | MNIST | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/05_neural_networks_mlp.ipynb) |
-| 06 | Computer vision — convolutional neural network (Keras) | CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/06_computer_vision_cnn.ipynb) |
-| 07 | Time series: stationarity, SARIMA, and how to treat COVID | Eurostat flights 2002-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/07_time_series.ipynb) |
-| 08 | Exploratory data analysis with pandas | Sample Superstore | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/08_eda_superstore.ipynb) |
-| 09 | Linear algebra for ML with NumPy | synthetic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/09_linear_algebra_numpy.ipynb) |
-| 10 | House prices: outliers, VIF, influence, Ridge, Lasso, ElasticNet | Ames Housing | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/10_house_prices_regularisation.ipynb) |
-| 11 | Multi-class from phone sensors: folds by person, feature selection, SMOTE | UCI HAR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/11_multiclass_activity_sensors.ipynb) |
-| 12 | Decision tree to XGBoost, early stopping, grid / random / Optuna search | UCI Bike Sharing | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/12_trees_to_boosting.ipynb) |
-| 13 | Unemployment: ten leading indicators against a naive forecast, rolling origin, one final test | Eurostat, INSEE | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/13_unemployment_forecasting.ipynb) |
-| 14 | Statistics and hypothesis tests | Palmer penguins | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/14_statistics_hypothesis_tests.ipynb) |
-| 15 | PCA by hand, gradient descent, linear and integer programming | Penguins, synthetic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/15_pca_optimisation.ipynb) |
-| 16 | SQL: joins, cleaning, CTEs, window functions | Superstore | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/16_sql_analysis.ipynb) |
-| 17 | Text classification: regex, cleaning, TF-IDF, Naive Bayes, SVM | UCI SMS Spam | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/17_nlp_text_classification.ipynb) |
-| 18 | Embeddings, 1D CNN, RNN, LSTM, GRU | UCI Sentiment Sentences | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/18_nlp_sequence_models.ipynb) |
-| 19 | Transformers: attention, fine-tuning, named entities | Sentiment Sentences, WikiANN | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/19_transformers_ner.ipynb) |
-| 20 | RAG and prompting, with measured search and checked JSON | SQuAD | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/20_rag_and_prompting.ipynb) |
-| 21 | Object detection and segmentation: IoU, NMS, AP | Penn-Fudan | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/21_detection_segmentation.ipynb) |
-| 22 | Perceptron, convolution by hand, regularisation, transfer learning | MNIST, CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/22_training_neural_networks.ipynb) |
-| 23 | Home prices: clean sales, encoding a town without a leak, common-sense constraints | DVF 2024-2025 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yous-ai/modellab/blob/main/notebooks/23_home_prices_france.ipynb) |
+| 01 | Linear regression, on the electricity France uses | RTE, ODRÉ 2016-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/01_linear_regression.ipynb) |
+| 02 | Logistic regression (binary classification) | Titanic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/02_logistic_regression.ipynb) |
+| 03 | Classification models compared (KNN, tree, random forest, SVM, logistic) | Dry Bean (UCI) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/03_classification_models.ipynb) |
+| 04 | Model evaluation & tuning (K-fold, GridSearchCV, threshold, fairness) | INSEE pay data 2023 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/04_model_evaluation.ipynb) |
+| 05 | Neural networks — multilayer perceptron (Keras) | MNIST | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/05_neural_networks_mlp.ipynb) |
+| 06 | Computer vision — convolutional neural network (Keras) | CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/06_computer_vision_cnn.ipynb) |
+| 07 | Time series: stationarity, SARIMA, and how to treat COVID | Eurostat flights 2002-2026 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/07_time_series.ipynb) |
+| 08 | Exploratory data analysis with pandas | Sample Superstore | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/08_eda_superstore.ipynb) |
+| 09 | Linear algebra for ML with NumPy | synthetic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/09_linear_algebra_numpy.ipynb) |
+| 10 | House prices: outliers, VIF, influence, Ridge, Lasso, ElasticNet | Ames Housing | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/10_house_prices_regularisation.ipynb) |
+| 11 | Multi-class from phone sensors: folds by person, feature selection, SMOTE | UCI HAR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/11_multiclass_activity_sensors.ipynb) |
+| 12 | Decision tree to XGBoost, early stopping, grid / random / Optuna search | UCI Bike Sharing | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/12_trees_to_boosting.ipynb) |
+| 13 | Unemployment: ten leading indicators against a naive forecast, rolling origin, one final test | Eurostat, INSEE | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/13_unemployment_forecasting.ipynb) |
+| 14 | Statistics and hypothesis tests | Palmer penguins | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/14_statistics_hypothesis_tests.ipynb) |
+| 15 | PCA by hand, gradient descent, linear and integer programming | Penguins, synthetic | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/15_pca_optimisation.ipynb) |
+| 16 | SQL: joins, cleaning, CTEs, window functions | Superstore | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/16_sql_analysis.ipynb) |
+| 17 | Text classification: regex, cleaning, TF-IDF, Naive Bayes, SVM | UCI SMS Spam | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/17_nlp_text_classification.ipynb) |
+| 18 | Embeddings, 1D CNN, RNN, LSTM, GRU | UCI Sentiment Sentences | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/18_nlp_sequence_models.ipynb) |
+| 19 | Transformers: attention, fine-tuning, named entities | Sentiment Sentences, WikiANN | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/19_transformers_ner.ipynb) |
+| 20 | RAG and prompting, with measured search and checked JSON | SQuAD | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/20_rag_and_prompting.ipynb) |
+| 21 | Object detection and segmentation: IoU, NMS, AP | Penn-Fudan | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/21_detection_segmentation.ipynb) |
+| 22 | Perceptron, convolution by hand, regularisation, transfer learning | MNIST, CIFAR-10 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/22_training_neural_networks.ipynb) |
+| 23 | Home prices: clean sales, encoding a town without a leak, common-sense constraints | DVF 2024-2025 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/youssouf-saouli/modellab/blob/main/notebooks/23_home_prices_france.ipynb) |
 
 Notebooks 18 to 21 download public models or data on the first run. In Colab, 12, 19 and 20 need `!pip install -q optuna seqeval rank_bm25` first. Data sources and licences: [data/SOURCES.md](data/SOURCES.md).
 
@@ -137,7 +137,7 @@ Youssouf SAOULI.
 
 ## Author
 
-**Youssouf SAOULI** — Data & AI engineer · [GitHub](https://github.com/yous-ai)
+**Youssouf SAOULI** — Data & AI engineer · [GitHub](https://github.com/youssouf-saouli)
 
 ## License
 

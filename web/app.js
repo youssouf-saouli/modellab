@@ -1,5 +1,5 @@
 /* ModelLab front-end — vanilla JS, no build step. */
-const REPO = "yous-ai/modellab";
+const REPO = "youssouf-saouli/modellab";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
