@@ -7,7 +7,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const debounce = (fn, ms) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
 
 const I18N = { en: {}, fr: {} };
-let lang = localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2);
+let lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2);
 if (!["en", "fr"].includes(lang)) lang = "en";
 const t = (k) => I18N[lang][k] || I18N.en[k] || k;
 const L = (o) => (o && (o[lang] || o.en)) || "";
